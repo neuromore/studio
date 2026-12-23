@@ -38,7 +38,7 @@ class ENGINE_API Histogram
 	public:
 		// constructor & destructor
 		Histogram() : mNumBins(0), mBinWidth(0), mNumValues(0), mMinValue(0), mMaxValue(0), mRange(0) 	{}
-		Histogram(uint32 numBins, double minValue, double maxValue)										{ Init(minValue, maxValue, numBins); }
+		Histogram(uint32 numBins, double minValue, double maxValue)										{ Init(numBins, minValue, maxValue); }
 		~Histogram()																					{}
 
 		void Init (uint32 numBins, double minValue, double maxValue);
@@ -67,7 +67,7 @@ class ENGINE_API Histogram
 	
 		double GetBinMinValue(uint32 index) const					{ return mMinValue + index * mBinWidth; }
 		double GetBinMaxValue(uint32 index) const					{ return mMinValue + (index + 1) * mBinWidth; }
-		double GetBinCenterValue(uint32 index) const				{ return mMinValue + index * mBinWidth * 0.5; }
+		double GetBinCenterValue(uint32 index) const				{ return mMinValue + (index + 0.5) * mBinWidth; }
 	
 		uint32 CalcBinIndex(double value) const;
 

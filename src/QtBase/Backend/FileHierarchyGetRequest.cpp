@@ -14,7 +14,7 @@
 using namespace Core;
 
 // constructor
-FileHierarchyGetRequest::FileHierarchyGetRequest(const char* token, const Core::String& userId) : Request()
+FileHierarchyGetRequest::FileHierarchyGetRequest(const char* token, const Core::String& userId, bool includeArchived) : Request()
 {
 	// display text
 	SetDisplayText("Loading file hierarchy ...");
@@ -29,4 +29,8 @@ FileHierarchyGetRequest::FileHierarchyGetRequest(const char* token, const Core::
 
 	// url parameters
 	AddUrlParameter( "token", token );
+
+	// only send the flag when set, so the default listing stays byte-identical to before
+	if (includeArchived == true)
+		AddBoolUrlParameter( "includeArchived", true );
 }

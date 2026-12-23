@@ -99,11 +99,11 @@ class ENGINE_API Math
 		static inline double SqrtD(double x)					{ return sqrt(x); }
 
 		static inline float SafeSqrt(float x)					{ return (x > epsilon) ? sqrtf(x) : 0.0f; }
-		static inline double SafeSqrtD(double x)				{ return (x > epsilon) ? sqrt(x) : 0.0f; }
+		static inline double SafeSqrtD(double x)				{ return (x > epsilon) ? sqrt(x) : 0.0; }
 
 
 		static inline float InvSqrt(float x)					{ return 1.0f / Sqrt(x); }
-		static inline double InvSqrtD(double x)					{ return 1.0f / SqrtD(x); }
+		static inline double InvSqrtD(double x)					{ return 1.0 / SqrtD(x); }
 
 
 		/**

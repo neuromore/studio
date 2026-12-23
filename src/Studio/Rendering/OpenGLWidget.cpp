@@ -552,7 +552,11 @@ void OpenGLWidget::RenderText(const char* text, float fontSize, const Color& col
 
 float OpenGLWidget::GetDefaultFontSize() const
 {
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	return GetQtBaseManager()->GetMainWindow()->GetDefaultFontSize() + 5;
+#else
 	return GetQtBaseManager()->GetMainWindow()->GetDefaultFontSize() + 2;
+#endif
 }
 
 

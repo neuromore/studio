@@ -179,14 +179,14 @@ void ThresholdNode::OnAttributesChanged()
 	{
 		mSettings.mRangeCompareFunction = rangeFunction;
 
-		// set function
-		switch (function)
+		// set range compare function
+		switch (rangeFunction)
 		{
 		case FUNCTION_WITHIN_EXCLUSIVE:	  { mSettings.mCalculateRangeCompareFunc = RangeCompareWithinExclusive;  break; }
 		case FUNCTION_WITHIN_INCLUSIVE:	  { mSettings.mCalculateRangeCompareFunc = RangeCompareWithinInclusive;  break; }
 		case FUNCTION_WITHOUT_EXCLUSIVE:  { mSettings.mCalculateRangeCompareFunc = RangeCompareOutsideExclusive; break; }
 		case FUNCTION_WITHOUT_INCLUSIVE:  { mSettings.mCalculateRangeCompareFunc = RangeCompareOutsideInclusive; break; }
-			default: CORE_ASSERT(false);	// function unknown
+			default: CORE_ASSERT(false);	// range function unknown
 		};
 	}
 
@@ -247,7 +247,7 @@ void ThresholdNode::SetRangeModeEnabled(bool enabled)
 	if (enabled == true)
 		GetAttributeSettings(ATTRIB_LOW_THRESHOLD)->SetName("Low Threshold");
 	else
-		GetAttributeSettings(ATTRIB_LOW_THRESHOLD)->SetVisible("Threshold");
+		GetAttributeSettings(ATTRIB_LOW_THRESHOLD)->SetName("Threshold");
 
 	// show/hide attributes
 	GetAttributeSettings(ATTRIB_HIGH_THRESHOLD)->SetVisible(enabled == true);
@@ -359,7 +359,8 @@ void ThresholdNode::Processor::Update()
 		}
 
 		// output ratio sample
-		ratioOutput->AddSample((double)numPassed / (double)numSamples);
+		const double ratio = (numSamples > 0) ? (double)numPassed / (double)numSamples : 0.0;
+		ratioOutput->AddSample(ratio);
 
 		// calculate and output on/off value (check the last sample)
 		const double sampleValue = inputEpoch.GetLastSample();
@@ -415,5 +416,5 @@ bool ThresholdNode::CompareInequal(double x, double y)				{ return !CompareEqual
 // range threshold compare
 bool ThresholdNode::RangeCompareWithinExclusive(double x, double a, double b)		{ return (x >  a) && (x <  b); }
 bool ThresholdNode::RangeCompareWithinInclusive(double x, double a, double b)		{ return (x >= a) && (x <= b); }
-bool ThresholdNode::RangeCompareOutsideExclusive(double x, double a, double b)		{ return (x <  a) && (x >  b); }
-bool ThresholdNode::RangeCompareOutsideInclusive(double x, double a, double b)		{ return (x <= a) && (x >= b); }
+bool ThresholdNode::RangeCompareOutsideExclusive(double x, double a, double b)		{ return (x <  a) || (x >  b); }
+bool ThresholdNode::RangeCompareOutsideInclusive(double x, double a, double b)		{ return (x <= a) || (x >= b); }

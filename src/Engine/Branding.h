@@ -61,6 +61,11 @@ public:
    static constexpr const bool  DefaultBrainflowEnabled     = true;
    static constexpr const int   DefaultServerPresetIdx      = 0;
    static constexpr const int   DefaultAutoSelectType       = 4; // = SELECT_FIRST_EIGHT (see ChannelMultiSelectionWidget.h)
+   static constexpr const bool  DefaultSpectrogramAutoScale = true;
+   static constexpr const float DefaultSpectrogramMaxAmplitude = 25.0f;
+   static constexpr const bool  DefaultSpectrogramMultiView = true;
+   static constexpr const bool  DefaultSpectrogramNotch50   = true;
+   static constexpr const bool  DefaultSpectrogramNotch60   = true;
 };
 #endif
 #endif

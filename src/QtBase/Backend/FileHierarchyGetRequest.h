@@ -14,7 +14,9 @@
 class QTBASE_API FileHierarchyGetRequest : public Request
 {
 	public:
-		FileHierarchyGetRequest(const char* token, const Core::String& userId);
+		// set includeArchived to true to also receive archived files and folders,
+		// they are left out of the hierarchy otherwise
+		FileHierarchyGetRequest(const char* token, const Core::String& userId, bool includeArchived=false);
 };
 
 

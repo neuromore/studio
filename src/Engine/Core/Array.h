@@ -86,7 +86,7 @@ class ENGINE_API Array
 
 		// remove
 		void Remove(uint32 index)														{ Destruct(index); if (mSize > 1) Move(index, index+1, mSize-index-1); mSize--; }
-		void Remove(uint32 index, uint32 num)											{ for (uint32 i=index; i<index+num; ++i) Destruct(i); Move(index, index+num, mSize-index-num); mSize-=num; }
+		void Remove(uint32 index, uint32 num)											{ CORE_ASSERT(index + num <= mSize); for (uint32 i=index; i<index+num; ++i) Destruct(i); Move(index, index+num, mSize-index-num); mSize-=num; }
 		bool RemoveByValue(const T& item)												{ uint32 index = Find(item); if (index==CORE_INVALIDINDEX32) return false; Remove(index); return true; }
 		void RemoveFirst()																{ if (IsEmpty() == false) Remove(0); }
 		void RemoveLast()																{ if (IsEmpty() == false) Destruct(--mSize); }

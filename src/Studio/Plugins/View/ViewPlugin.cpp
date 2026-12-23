@@ -199,7 +199,8 @@ void ViewPlugin::SetViewDuration(double seconds)
 double ViewPlugin::GetFixedLength()
 {
 	Classifier* classifier = GetEngine()->GetActiveClassifier();
-	CORE_ASSERT(classifier);
+	if (classifier == NULL)
+		return -1.0;
 
 	const uint32 numViewNodes = classifier->GetNumViewNodes();
 	for (uint32 i=0; i<numViewNodes; ++i)

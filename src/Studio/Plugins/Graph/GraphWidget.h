@@ -124,6 +124,7 @@ class GraphWidget : public QOpenGLWidget, Core::EventHandler, protected QOpenGLF
 		void OnCutObjects();
 		void OnCopyObjects();
 		void OnPasteObjects();
+		void OnPasteObjectsAtMouse();
 
 		// state machine specific
 		void OnForceStateActivate();
@@ -156,14 +157,18 @@ class GraphWidget : public QOpenGLWidget, Core::EventHandler, protected QOpenGLF
 
 		// simple copy/paste
 		void CopySelection();
+		void CopySelectionToClipboard();
+		bool PasteFromClipboard(QPoint targetPos);
 		void ClearCopyBuffer();
 		void PasteAt(QPoint pos);
+		bool CanPasteFromClipboard() const;
+		QPoint ComputePasteFallbackPosition() const;
 		Core::Array<Node*>				mCopiedNodes;
 		Core::Array<Connection*>		mCopiedConnections;
 
 
 		// rect calculation helpers
-		QRect CalcRectFromGraph(Graph* graph);
+		QRect CalcRectFromGraph(Graph* graph) const;
 		QRect CalcRectFromNodes(const Core::Array<Node*>& nodes);
 		
 		// zooming helpers

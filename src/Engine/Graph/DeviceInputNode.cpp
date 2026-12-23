@@ -250,10 +250,14 @@ void DeviceInputNode::Update(const Time& elapsed, const Time& delta)
 	// NOTE: do not update InputNode or SPNode base class here, because the output channels are owned by the device
 	mInputReader.Update();
 
-	if (mCurrentDevice->GetBatteryChargeLevel() < 0.1f)
-		SetWarning(WARNING_DEVICE_DEVICE_BATTERY_LOW, "Battery low.");
-	else
-		ClearWarning(WARNING_DEVICE_DEVICE_BATTERY_LOW);
+	// check battery level (only if device is valid)
+	if (mCurrentDevice != NULL)
+	{
+		if (mCurrentDevice->GetBatteryChargeLevel() < 0.1f)
+			SetWarning(WARNING_DEVICE_DEVICE_BATTERY_LOW, "Battery low.");
+		else
+			ClearWarning(WARNING_DEVICE_DEVICE_BATTERY_LOW);
+	}
 
 }
 
@@ -426,8 +430,8 @@ bool DeviceInputNode::IsSensorUsed(uint32 index)
 		MultiChannel* eegChannels = GetOutputPort(0).GetChannels();
 		//const uint32 numEegChannels = eegChannels->GetNumChannels();
 		
-		// index is ouf of range
-		if (index >= GetNumSensors()+1)
+		// index is out of range (fix off-by-one error)
+		if (index >= GetNumSensors())
 			return false;
 
 		// SPECIAL CASE CODE (kind of..)

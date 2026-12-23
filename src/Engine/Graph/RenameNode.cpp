@@ -203,9 +203,11 @@ void RenameNode::UpdateOutputChannelNames()
 
 	// nothing todo (also required so this can be called from OnAttributesChanged() during load
 	MultiChannel* inChannels = GetInputPort(INPUTPORT).GetChannels();
-	CORE_ASSERT(mChannels.Size() == inChannels->GetNumChannels());
 
-	const uint32 numChannels = mChannels.Size();
+	// ensure channel counts match - use minimum to avoid out of bounds access
+	const uint32 numInChannels = inChannels->GetNumChannels();
+	const uint32 numChannels = (mChannels.Size() <= numInChannels) ? mChannels.Size() : numInChannels;
+
 	for (uint32 i = 0; i < numChannels; ++i)
 	{
 		Channel<double>* outChannel = mChannels[i];

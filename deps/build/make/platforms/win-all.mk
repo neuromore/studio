@@ -1,8 +1,12 @@
 # File Operations on Host OS
 
 # Delete Files in Folder by Pattern
+# Recursive, and files only: the object trees are nested, and the build expects
+# the directory structure (and build/make/obj/.gitkeep) to survive a clean.
+# Mirrors the Unix implementations, which use
+# `find $(1) -type f -name '$(2)' -delete`.
 define deletefiles
-	powershell "Remove-Item $(1)/$(2) -Force"
+	powershell "Get-ChildItem -Path $(1) -Filter $(2) -Recurse -File -ErrorAction SilentlyContinue | Remove-Item -Force"
 endef
 
 # Copy Files between Folders by Pattern

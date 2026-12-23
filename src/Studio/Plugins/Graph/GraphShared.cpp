@@ -212,25 +212,41 @@ void GraphShared::SetScreenInfo(float physicalScreenWidthInMillimeters, float ph
 	// 2560 width at 27' (iMac) has a value of 61.0
 	// 5k iMac at 27' has a value of 130.0
 	const float screenEvaluator = (screenWidthMeter * dpi);
-	
+
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	// On Windows, let Qt handle DPI scaling via AA_EnableHighDpiScaling
+	mScreenScale = 1.0f;
+#else
+	// On macOS/Linux, keep existing behavior
 	if (screenEvaluator <= 100.0f)
 		mScreenScale = 1.0f;
 	else
 		mScreenScale = 2.0f;
+#endif
 
 	//LogDebug("RawScale=%f", mScreenScale);
 	//mScreenScale = Core::Clamp( mScreenScale, 1.0f, 100.0f );
 	//mScreenScale = Math::Floor( mScreenScale + 0.5f );
 	//LogDebug("FinalScale=%f", mScreenScale);
 
+	// DEBUG: Log scaling values to diagnose node sizing
+	LogInfo("GraphShared::SetScreenInfo: dpi=%.1f, screenWidthMm=%.1f, screenEvaluator=%.1f, mScreenScale=%.1f, devicePixelRatio=%.1f",
+		dpi, physicalScreenWidthInMillimeters, screenEvaluator, mScreenScale, (float)qApp->devicePixelRatio());
+
 	if (IsClose<float>(oldScreenDPI, dpi, Math::epsilon) == false)
 	{
 		LogInfo("Automatically scaled graph based on screen information ...");
-		mNodeHeaderFont.setPixelSize( 11.0f * GetScreenScaling() );
-		mNodePortFont.setPixelSize( 9.0f * GetScreenScaling() );
-		mNodeInfoFont.setPixelSize( 10.0f * GetScreenScaling() );
-		mNodeSubTitleFont.setPixelSize( 10.0f * GetScreenScaling() );
+		const float fontScaleBonus = 0.0f;
+		mNodeHeaderFont.setPixelSize( (9.0f + fontScaleBonus) * GetScreenScaling() );
+		mNodePortFont.setPixelSize( (7.0f + fontScaleBonus) * GetScreenScaling() );
+		mNodeInfoFont.setPixelSize( (8.0f + fontScaleBonus) * GetScreenScaling() );
+		mNodeSubTitleFont.setPixelSize( (8.0f + fontScaleBonus) * GetScreenScaling() );
 		mStandardFont.setPixelSize( GetQtBaseManager()->GetMainWindow()->GetDefaultFontSize() );
+
+		// DEBUG: Log font sizes after setting them
+		LogInfo("GraphShared fonts: header=%dpx, port=%dpx, info=%dpx, subtitle=%dpx, standard=%dpx",
+			mNodeHeaderFont.pixelSize(), mNodePortFont.pixelSize(), mNodeInfoFont.pixelSize(),
+			mNodeSubTitleFont.pixelSize(), mStandardFont.pixelSize());
 
 		delete mNodePortMetrics;
 		delete mNodeHeaderMetrics;

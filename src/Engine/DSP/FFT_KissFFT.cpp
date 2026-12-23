@@ -36,6 +36,7 @@ FFT::FFT()
 {
 	mNumSamples = 0;
 	mPlan = 0;
+	mInversePlan = 0;
 
 #ifdef _OPENMP
 	DO NOT COMPILE WITH OPENMP ENABLED !!!
@@ -59,7 +60,7 @@ void FFT::Init(uint32 numSamples)
 		return;
 
 	// force even number of input samples (for now.. may be changed in the future)
-	CORE_ASSERT(mNumSamples % 2 == 0);
+	CORE_ASSERT(numSamples % 2 == 0);
 
 	mNumSamples = numSamples;
 	
@@ -67,9 +68,9 @@ void FFT::Init(uint32 numSamples)
 	mRealValues.Resize(mNumSamples);
 	mComplexValues.Resize(mNumSamples / 2 + 1);	
 
-	// init kiss config
+	// init kiss config (0 = forward FFT, 1 = inverse FFT)
 	mPlan = kiss_fft_alloc(mNumSamples, 0, NULL, NULL);
-	//mInversePlan = kiss_fft_alloc(mNumSamples,1,NULL,NULL);
+	mInversePlan = kiss_fft_alloc(mNumSamples, 1, NULL, NULL);
 
 	// init kiss fft buffer
 	mComplexInput.Resize(mNumSamples);
@@ -99,8 +100,25 @@ void FFT::CalcFFT()
 
 void FFT::CalcInverseFFT()
 {
-	// 1) run inverse fft on complex input
-	// 2) copy real values from output 
+	// Mirror the spectrum for inverse FFT (conjugate symmetry for real output)
+	// Copy first half from mComplexValues
+	for (uint32 i = 0; i < mNumSamples / 2 + 1; i++)
+		mComplexInput[i] = mComplexValues[i];
+
+	// Mirror second half (conjugate of first half, excluding DC and Nyquist)
+	for (uint32 i = 1; i < mNumSamples / 2; i++)
+	{
+		mComplexInput[mNumSamples - i].mReal = mComplexValues[i].mReal;
+		mComplexInput[mNumSamples - i].mImag = -mComplexValues[i].mImag;
+	}
+
+	// Run inverse FFT
+	kiss_fft(mInversePlan, (kiss_fft_cpx*)mComplexInput.GetPtr(), (kiss_fft_cpx*)mComplexOutput.GetPtr());
+
+	// Copy real values from output and normalize (kiss_fft doesn't normalize)
+	const double normFactor = 1.0 / mNumSamples;
+	for (uint32 i = 0; i < mNumSamples; i++)
+		mRealValues[i] = mComplexOutput[i].mReal * normFactor;
 }
 
 #endif

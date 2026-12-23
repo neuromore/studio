@@ -171,7 +171,7 @@ bool CloudOutputNode::IsParameterNameUnique(const char* name)
 	{
 		LogError("Cannot check parameter name for uniqueness, parent is not a classifier");
 		CORE_ASSERT(false);
-		return "";
+		return false;
 	}
 
 	// down-cast graph to a classifier

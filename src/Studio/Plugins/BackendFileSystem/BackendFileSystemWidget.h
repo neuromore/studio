@@ -63,7 +63,7 @@ class BackendFileSystemWidget : public QWidget
 		{
 			public:
 				SelectionItem();
-				SelectionItem(const char* name, const char* path, const char* type, const char* id, const Creud& creud, int revision, const char* parentType, const char* parentUuid, const Creud& parentCrued);
+				SelectionItem(const char* name, const char* path, const char* type, const char* id, const Creud& creud, int revision, const char* parentType, const char* parentUuid, const Creud& parentCrued, bool isArchived=false, bool parentIsArchived=false);
 
 				// name
 				const char* GetName() const													{ return mName.AsChar(); }
@@ -89,6 +89,7 @@ class BackendFileSystemWidget : public QWidget
 
 				const Creud& GetCreud() const												{ return mCreud; }
 				bool IsFolder() const														{ return GetTypeString().IsEqual(FOLDER_TYPE) == true; }
+				bool IsArchived() const														{ return mIsArchived; }
 
 				// parent info
 				bool GetParentIsFolder()													{ return GetParentTypeString().IsEqual(FOLDER_TYPE) == true; }
@@ -101,6 +102,7 @@ class BackendFileSystemWidget : public QWidget
 				const Core::String& GetParentUuidString() const								{ return mParentUuid; }
 
 				const Creud& GetParentCreud() const											{ return mParentCreud; }
+				bool GetParentIsArchived() const											{ return mParentIsArchived; }
 
 			private:
 				void SetName(const char* name)												{ mName = name; }
@@ -117,11 +119,13 @@ class BackendFileSystemWidget : public QWidget
 				Core::String		mUuid;
 				Core::String		mType;
 				int					mRevision;
+				bool				mIsArchived;
 
 				// parent infos
 				Core::String		mParentType;
 				Core::String		mParentUuid;
 				Creud				mParentCreud;
+				bool				mParentIsArchived;
 		};
 
 		class CollapseState
@@ -162,6 +166,12 @@ class BackendFileSystemWidget : public QWidget
 
 		void OnSelectionChanged();
 		void OnRemoveItem();
+		void OnArchiveItem();
+		void OnRestoreItem();
+		void OnToggleShowArchived();
+		void OnItemsArchived(uint32 numArchivedItems);
+		void OnItemsRestored(uint32 numRestoredItems);
+		void OnArchiveOperationFailed(Core::String errorMessage);
 		void OnOpenItem();
 		void OnRenameItem();
 		void OnCopyFileToPersonalFolder();
@@ -210,8 +220,9 @@ class BackendFileSystemWidget : public QWidget
 			USERDATA_ID			= Qt::UserRole + 0,
 			USERDATA_PATH		= Qt::UserRole + 1,
 			USERDATA_CREUD		= Qt::UserRole + 2,
-			USERDATA_TYPE		= Qt::UserRole + 3,		
-			USERDATA_REVISION	= Qt::UserRole + 4
+			USERDATA_TYPE		= Qt::UserRole + 3,
+			USERDATA_REVISION	= Qt::UserRole + 4,
+			USERDATA_ARCHIVED	= Qt::UserRole + 5
 		};
 
 		void UpdateItems(QTreeWidgetItem* item = NULL);
@@ -221,6 +232,10 @@ class BackendFileSystemWidget : public QWidget
 		// add item helpers
 		QTreeWidgetItem* AddFolderItem(const Core::Json::Item& jsonFolderItem, const Core::String& path, QTreeWidgetItem* parentItem);
 		QTreeWidgetItem* AddFileItem(const Core::Json::Item& jsonFileItem, const Core::String& path, QTreeWidgetItem* parentItem);
+
+		// archiving helpers
+		static bool IsJsonItemArchived(const Core::Json::Item& jsonItem);
+		void ShowArchiveResultMessage(const char* title, const char* operationName, uint32 numChangedItems);
 
 		// selection helpers
 		SelectionItem GetSelectedItem() const;
@@ -258,6 +273,10 @@ class BackendFileSystemWidget : public QWidget
 		
 		ImageButton*					mRemoveButton;
 		ImageButton*					mRefreshButton;
+		ImageButton*					mShowArchivedButton;
+
+		// archived files and folders are hidden until the user asks for them
+		bool							mShowArchived;
 
 		SearchBoxWidget*				mSearchBox;
 		size_t						mPendingUploads;

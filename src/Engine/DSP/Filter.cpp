@@ -35,8 +35,8 @@ Filter::Filter(FilterSettings* settings)
 {
 	mSettings = settings;
 
-	const uint32 numInputSamples = mSettings->mCoefficients.mNumPoles;
-	const uint32 numOutputSamples = mSettings->mCoefficients.mNumZeroes;
+	const uint32 numInputSamples = mSettings->mCoefficients.mNumZeroes;
+	const uint32 numOutputSamples = mSettings->mCoefficients.mNumPoles;
 
 	mXBuffer.Resize(numInputSamples);
 	mYBuffer.Resize(numOutputSamples);
@@ -66,21 +66,36 @@ double Filter::Evaluate(double input)
 // calculates: y(n) = zero(n)*x(n) + zero(n-1)*x[n-1] + ... + pole(n-1) * y(n-1) + pole(n-2) * y(n-2) + ...
 double Filter::Evaluate(double input, FilterCoefficients* coeffs, double gain, double* X, double* Y)
 {
+	// guard against division by zero
+	if (Math::AbsD(gain) < Math::epsilon)
+		gain = 1.0;
+
 	// add new input value
 	X[0] = input / gain;
 
 	// sum of feed-forward terms
+	// Note: X buffer must be at least mNumZeroes elements
+	CORE_ASSERT(coeffs->mNumZeroes > 0);
 	double sumX = 0;
 	for (uint32 i = 0; i < coeffs->mNumZeroes; ++i)
 		sumX += coeffs->mZeroes[i] * X[coeffs->mNumZeroes-1-i];
 
 	// sum of feed-backward terms
+	// Note: Y buffer must be at least mNumPoles elements
+	CORE_ASSERT(coeffs->mNumPoles > 0);
 	double sumY = 0;
 	for (uint32 i = 0; i < coeffs->mNumPoles-1; ++i)		// highest coefficient does not appear on right side of reccurance equation
 		sumY += coeffs->mPoles[i] * Y[coeffs->mNumPoles-1-i];
 
 	// result
 	const double result = sumX - sumY;
+
+	// validate result for NaN/Inf
+	if (!Math::IsValidNumberD(result) || Math::AbsD(result) > 10e12)
+	{
+		Y[0] = 0.0;
+		return 0.0;
+	}
 
 	// remember new output value
 	Y[0] = result;
@@ -146,13 +161,21 @@ Complex Filter::FilterCoefficients::EvaluateResponse(Complex z) const
 	// numerator / denominator sums
 	Complex top = 0, bot = 0;
 
-	// fast evaluation
-	for (int32 i=mNumZeroes; i >= 0; i--)
-		top = top +(top * z) + mZeroes[i];
+	// fast evaluation - bounds check to prevent array overflow
+	if (mNumZeroes > 0)
+	{
+		for (int32 i = mNumZeroes - 1; i >= 0; i--)
+			top = top * z + mZeroes[i];
+	}
 
-	for (int32 i=mNumPoles; i>=0; i--)
-		bot = bot + (bot * z) + mPoles[i];
+	if (mNumPoles > 0)
+	{
+		for (int32 i = mNumPoles - 1; i >= 0; i--)
+			bot = bot * z + mPoles[i];
+	}
 
+	if (bot.Norm() < 1e-30)
+		return Complex(0.0, 0.0);
 	return top / bot;
 }
 
@@ -174,6 +197,8 @@ Complex Filter::FilterCoefficients::EvaluateTransferFunction(Complex z) const
 		sumY = mZeroes[n] * (1.0 / ComplexMath::Pow(z,n));
 
 	// result
+	if (sumX.Norm() < 1e-30)
+		return Complex(0.0, 0.0);
 	return sumY / sumX;
 }
 

@@ -93,7 +93,7 @@ class OpenGLWidget2DHelpers
 
 	private:
 		static RenderSampleFunction SelectSampleRenderFunction(EChartRenderStyle style, bool clipped = false);
-		static Core::Color barColorByFrequency(uint32 binIndex);
+		static Core::Color barColorByFrequency(Spectrum* spectrum, uint32 binIndex);
 };
 
 

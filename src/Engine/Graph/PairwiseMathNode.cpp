@@ -232,7 +232,7 @@ void PairwiseMathNode::ReInitOutputChannels()
 	for (uint32 i = 0; i < numOutputs; ++i)
 	{
 
-		ChannelBase* channelOut = &mOutputChannels[index];
+		ChannelBase* channelOut = &mOutputChannels[i];
 		channelOut->Clear();
 		GetOutputPort(OUTPUTPORT_RESULT).GetChannels()->AddChannel(channelOut);
 	}

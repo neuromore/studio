@@ -14,7 +14,7 @@ cd studio
 
 The prebuilt visualizations are stored in Git LFS. Install [Git LFS](https://git-lfs.com/) before you clone if you want them or want to create packages.
 
-A build from `master` reports the version in [src/Studio/Version.h](src/Studio/Version.h), which can be newer than the latest release. It still needs a neuromore account. See [Source builds](https://docs.neuromore.com/neuromore-studio/editions/#source-builds).
+A build from `master` is 1.8.2 (see [src/Studio/Version.h](src/Studio/Version.h)). It still needs a neuromore account. See [Source builds](https://docs.neuromore.com/neuromore-studio/editions/#source-builds).
 
 ## GNU Make + Clang
 
@@ -97,12 +97,20 @@ ar
 
 #### Windows
 
-- [Download](https://github.com/llvm/llvm-project/releases) and install LLVM.
-- [Download](http://gnuwin32.sourceforge.net/packages/make.htm) and install GNU Make.
-- [Download](https://visualstudio.microsoft.com/downloads/) install Visual Studio.
+- [Download](https://github.com/llvm/llvm-project/releases) and install LLVM. Enable the checkbox to add it to the path during installation.
+- Install GNU Make (the ezwinports native Windows build, 4.4 or newer):
+  ```
+  winget install ezwinports.make
+  ```
+  Do not use the old GnuWin32 build (3.81): its parallel builds (`-j`) are broken on Windows.
+- [Download](https://visualstudio.microsoft.com/downloads/) and install Visual Studio with the **Desktop development with C++** workload.
+- Make sure the `LIB` environment variable is set, so the linker finds the MSVC libraries. The easiest way is to build from a **Developer Command Prompt for VS 2022** (or the **x64 Native Tools Command Prompt**), which sets it for you. Otherwise add these paths to a system `LIB` variable, with the version numbers of your install:
+  ```
+  C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\{version}\lib\x64
+  C:\Program Files (x86)\Windows Kits\10\lib\{sdk-version}\ucrt\x64
+  C:\Program Files (x86)\Windows Kits\10\lib\{sdk-version}\um\x64
+  ```
 - Reboot
-
-During installation, enable the checkbox to add them to your user's path (or all users' path).
 
 _Verify:_
 
@@ -112,6 +120,24 @@ clang++ -v
 llvm-ar --version
 ```
 
+#### Troubleshooting (Windows)
+
+**`lld-link: error: undefined symbol: WinMainCRTStartup`**
+
+The linker cannot find `libcmt.lib`, the MSVC C runtime. The `LIB` environment variable is not set, usually because the build runs in a plain Git Bash, CMD or PowerShell window. Pick one fix:
+
+1. Start the **x64 Native Tools Command Prompt for VS 2022** from the Start menu and build there. To use Git Bash, start it from that prompt:
+   ```cmd
+   "C:\Program Files\Git\bin\bash.exe"
+   ```
+2. Run `vcvarsall.bat` in your current shell before building:
+   ```cmd
+   "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64
+   ```
+3. Set `LIB` permanently as a system environment variable (see Prerequisites).
+
+Check with `echo %LIB%`: it should list the MSVC and Windows SDK library folders.
+
 ### Building (all platforms)
 
 #### Makefile Parameters
@@ -120,20 +146,19 @@ Following Parameters are supported. Defaults will be used if not provided.
 
 | Parameter   | Values                      | Default    |
 | ----------- | --------------------------- | ---------- |
-| MODE        | debug, release              | debug      |
-| BRANDING    | neuromore, ...              | neuromore  |
+| MODE        | debug, release              | release    |
 | TARGET_OS   | win, osx, linux, android    | {host-os}  |
 | TARGET_ARCH | x86, x64, arm, arm64        | {host-cpu} |
 
 #### Basic Builds with Defaults
 
-_Building third party dependencies in debug mode for operating system and CPU of the current host:_
+_Building third party dependencies in release mode for operating system and CPU of the current host:_
 
 ```
 make Dependencies
 ```
 
-_Building all neuromore projects in debug mode for operating system and CPU of the current host:_
+_Building all neuromore projects in release mode for operating system and CPU of the current host:_
 
 ```
 make
@@ -149,13 +174,13 @@ make -j8 Studio
 make -j8 EngineLIB
 ```
 
-_Cleaning debug third party dependencies for operating system and CPU of the current host:_
+_Cleaning release third party dependencies for operating system and CPU of the current host:_
 
 ```
 make Dependencies-clean
 ```
 
-_Cleaning all neuromore projects in debug mode for operating system and CPU of the current host:_
+_Cleaning all neuromore projects in release mode for operating system and CPU of the current host:_
 
 ```
 make clean
@@ -163,9 +188,10 @@ make clean
 
 #### Customized Examples
 
-_Building with customized parameters:_
+_Building with customized parameters (build the Qt tools for this computer first, in the same mode):_
 
 ```
+make MODE=release QtTools
 make MODE=release TARGET_OS=win TARGET_ARCH=x86 Dependencies
 make MODE=release TARGET_OS=win TARGET_ARCH=x86 Engine
 make MODE=release TARGET_OS=win TARGET_ARCH=x86 QtBase
@@ -176,11 +202,15 @@ make MODE=release TARGET_OS=win TARGET_ARCH=x86 Studio
 
 _Example Outputs of Executables:_
 
-| OS  | Arch | Mode    | Folder                               |
-| --- | ---- | ------- | ------------------------------------ |
-| win | x86  | debug   | /build/make/bin/win-x86/Studio_d.exe |
-| osx | x64  | release | /build/make/bin/osx-x64/Studio       |
-| ... | ...  | ...     | ...                                  |
+| OS  | Arch  | Mode    | Folder                                   |
+| --- | ----- | ------- | ---------------------------------------- |
+| win | x64   | debug   | /build/make/bin/win-x64/NMStudio_d.exe   |
+| win | x64   | release | /build/make/bin/win-x64/NMStudio.exe     |
+| osx | x64   | release | /build/make/bin/osx-x64/NMStudio         |
+| osx | arm64 | release | /build/make/bin/osx-arm64/NMStudio       |
+| ... | ...   | ...     | ...                                      |
+
+Debug builds add the `_d` suffix. macOS and Linux have no file extension.
 
 _Example Outputs Third Party Libraries:_
 
@@ -199,15 +229,13 @@ _Folder:_ [/build/vs](https://github.com/neuromore/studio/tree/master/build/vs)
 
 _Requirements:_
 
-- Visual Studio 2019 (default) or 2017 (old)
+- Visual Studio 2022 (platform toolset v143)
 - Installed VS-Feature: Desktop Development (C/MSVC++ tools/components)
 - Installed VS-Feature: Windows 10 SDK (any version, the later the better)
 
 _Steps:_
 
 - Open [Neuromore.sln](https://github.com/neuromore/studio/blob/master/Neuromore.sln) in Visual Studio
-- For VS2017: Manually downgrade project platformtoolset from v142 (2019) to v141 (2017)
-- For VS2017: Manually set a Win 10 SDK version that you have installed
 - Build the "Studio" project in release mode or start it directly in debug mode
 
 _Configurations:_

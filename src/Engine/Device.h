@@ -31,6 +31,7 @@
 #include "Core/String.h"
 #include "Core/Json.h"
 #include "Core/AttributeSet.h"
+#include "Core/Mutex.h"
 #include "Networking/OscReceiver.h"
 #include "Sensor.h"
 #include "DeviceDriver.h"
@@ -135,7 +136,7 @@ class ENGINE_API Device : public OscReceiver, public Core::EventSource
 		// if device is enabled/disabled
 		bool IsEnabled() const;
 
-		bool IsLocked()	const													{ return mLockOwner == NULL; }
+		bool IsLocked()	const													{ return mLockOwner != NULL; }
 		bool AcquireLock(void* owner);
 		bool ReleaseLock(void* owner);
 
@@ -269,6 +270,7 @@ class ENGINE_API Device : public OscReceiver, public Core::EventSource
 		EPowerSupplyType			mPowerSupplyType;				// current supply (can change during runtime)
 		double						mBatteryChargeLevel;			// normalized charge state of battery (0..1)
 		bool						mReceivedBatteryChargeLevel;	// false until SetBatteryChargeLevel was called with valid level
+		mutable Core::Mutex			mBatteryLock;					// protects battery level from concurrent access
 		//bool						mEmitBatteryEvent;
 		double						mWirelessSignalQuality;			// normalized wireless signal quality (0..1)
 		bool						mReceivedWirelessSignalQuality;	// false until SetWirelessSignalQuality was called with valid level

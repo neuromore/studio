@@ -244,6 +244,10 @@ bool OscInputNode::IsOscAddressUnique(const char* address)
 
 void OscInputNode::ProcessMessage(OscMessageParser* message)
 {
+	// guard against null sensor
+	if (mSensor == NULL)
+		return;
+
 	// address
 	const char* messageAddress = message->GetAddress();
 	

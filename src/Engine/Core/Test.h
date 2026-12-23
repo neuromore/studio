@@ -54,9 +54,19 @@ class Test
 		// use this from Setup() to add all testcases
 		void AddTest(const TestCase&);
 		
+	public:
+		// Clears all test cases (deletes them from memory)
+		void ClearTests()
+		{
+			const uint32 numTestCases = mTestCases.Size();
+			for (uint32 i = 0; i < numTestCases; i++)
+				delete mTestCases[i];
+			mTestCases.Clear();
+		}
+
 	private:
 		const char* mTestName;
-		
+
 		void RunTest(const TestCase&);
 		void Reset()
 		{

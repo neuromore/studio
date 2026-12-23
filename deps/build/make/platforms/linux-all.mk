@@ -9,3 +9,8 @@ endef
 define copyfiles
 	cp $(1) $(2)
 endef
+
+# Create folder and all sub folders
+define mkdir
+	mkdir -p $(1)
+endef

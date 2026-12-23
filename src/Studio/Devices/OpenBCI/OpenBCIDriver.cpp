@@ -28,6 +28,7 @@
 #include "OpenBCIDriver.h"
 #include "OpenBCISerialHandler.h"
 #include <Devices/OpenBCI/OpenBCIDevices.h>
+#include <unordered_set>
 
 #ifdef INCLUDE_DEVICE_OPENBCI
 
@@ -69,17 +70,8 @@ OpenBCIDriver::~OpenBCIDriver()
 	delete mAutoDetectionTimer;
 	delete mAutoDetectionThread;
 
-	// NOTE: devices and serial threads are usually removed by the device manager. We check this, maybe some something went wrong (e.g. we fucked up the order):
+	// NOTE: devices and serial threads are cleaned up by the device manager before driver destruction
 	CORE_ASSERT(mSerialHandlerThreads.Size() == 0 && mDevices.Size() == 0);
-
-	//// stop and delete serial handler threads (in case some remain, which means the device manager did not call RemoveDevice())
-	//const uint32 numThreads = mSerialHandlerThreads.Size();
-	//for (uint32 i = 0; i < numThreads; ++i)
-	//{
-	//	mSerialHandlerThreads[i]->quit();
-	//	mSerialHandlerThreads[i]->wait();
-	//	mSerialHandlerThreads[i]->deleteLater();
-	//}
 
 
 	LogDetailedInfo("OpenBCI device driver destructed");
@@ -99,6 +91,11 @@ bool OpenBCIDriver::Init()
 
 	// lower frequency for this device to optimize detection (we wait most of the time on the serial port)
 	mAutoDetectionTimer->setInterval(1000);
+
+	// Start timer FIRST in main thread, then move to worker thread.
+	// Qt rule: A running timer can be safely moved, but start() must be called
+	// from the thread that owns the timer. After moveToThread(), the timer
+	// belongs to mAutoDetectionThread, so calling start() from main thread fails.
 	mAutoDetectionTimer->start();
 	mAutoDetectionTimer->moveToThread(mAutoDetectionThread);
 	mAutoDetection->moveToThread(mAutoDetectionThread);
@@ -173,6 +170,9 @@ void OpenBCIDriver::AddDevice(OpenBCIDeviceBase* device, const char* serialPort)
 {
 	mDevices.Add(device);
 
+	// Add the port to the ignored ports list
+	mIgnoredPorts.insert(serialPort);
+
 	// create serial thread for the device (uses the serial handler)
 	OpenBCISerialThread* serialThread = new OpenBCISerialThread(device, serialPort);
 	serialThread->start();
@@ -196,15 +196,18 @@ void OpenBCIDriver::OnRemoveDevice(Device* device)
 	if (index == CORE_INVALIDINDEX32)
 		return;
 
-	// remove device from device listr
+	// remove device from device list
 	mDevices.RemoveByValue(openBCIDevice);
 
-	// stop and remove remove serial thread
+	// stop and remove serial thread
 	OpenBCISerialThread* serialThread = mSerialHandlerThreads[index];
 	serialThread->quit();
 	serialThread->wait();
 	mSerialHandlerThreads.Remove(index);
 	delete serialThread;
+
+	// Remove the port from the ignored ports list
+	mIgnoredPorts.erase(serialThread->GetPortName());
 }
 
 
@@ -225,10 +228,9 @@ bool OpenBCIDriver::IsTestRunning(Device* device)
    return device ? device->IsTestRunning() : false;
 }
 
-
 // run autodetection once
 void OpenBCIAutoDetection::DetectDevices()
-{ 
+{
 	if (mIsRunning == false && mDetectOnce == false)
 		return;
 
@@ -267,6 +269,13 @@ void OpenBCIAutoDetection::DetectDevices()
 	const uint32 numPorts = portNames.Size();
 	for (uint32 i=0; i<numPorts; ++i)
 	{
+		 // Skip ports that are in the ignored ports list
+		if (mDriver->GetIgnoredPorts().find(portNames[i].AsChar()) != mDriver->GetIgnoredPorts().end())
+		{
+			LogDebug("OpenBCIAutoDetection: Skipping ignored port %s ...", portNames[i].AsChar());
+			continue;
+		}
+
 		// exit early if thread is to be stopped
 		if (mBreak == true)
 			break;
@@ -457,5 +466,9 @@ void OpenBCISerialThread::run()
 
 }
 
+const char* OpenBCISerialThread::GetPortName() const
+{
+    return mPortName.AsChar();
+}
 
 #endif

@@ -137,10 +137,9 @@ void DominantFrequencyNode::OnAttributesChanged()
 		}
 	}
 
-	// HACK no support for float frequency ranges yet! (we'll later use filters for that)
 	// detect changes in min/max value and name
-	const int32 minFreq = GetFloatAttribute(ATTRIB_MINFREQ);
-	const int32 maxFreq = GetFloatAttribute(ATTRIB_MAXFREQ);
+	const double minFreq = GetFloatAttribute(ATTRIB_MINFREQ);
+	const double maxFreq = GetFloatAttribute(ATTRIB_MAXFREQ);
 
 	bool attributesChanged = false;
 	

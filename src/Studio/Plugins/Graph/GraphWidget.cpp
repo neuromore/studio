@@ -27,11 +27,17 @@
 // include the required headers
 #include "GraphWidget.h"
 #include <Graph/ProcessorNode.h>
+#include <Graph/Classifier.h>
+#include <Graph/GraphImporter.h>
 #include "GraphPlugin.h"
 #include "GraphRendererState.h"
 #include "GraphPaletteWidget.h"
+#include <QClipboard>
+#include <QApplication>
 
 using namespace Core;
+
+static const char* CLIPBOARD_MIME_TYPE = "application/x-neuromore-graph-nodes";
 
 // constructor
 GraphWidget::GraphWidget(Type type, GraphPlugin* plugin, QWidget* parent) : QOpenGLWidget(parent)
@@ -272,7 +278,14 @@ void GraphWidget::paintGL()
 		// begin painting
 		painter.begin(this);
 
-		mRenderer->RenderText( false, painter, mFpsCounter.GetTextString(), ColorPalette::Shared::GetTextQColor(), QRect(5*mShared.GetScreenScaling(), (2+0*15)*mShared.GetScreenScaling(), 200*mShared.GetScreenScaling(), 15*mShared.GetScreenScaling()), mShared.GetStandardFont(), mShared.GetStandardFontMetrics(), Qt::AlignLeft );
+		QFont fpsFont;
+		fpsFont.setPointSizeF(fpsFont.pointSizeF() * 0.9);
+		QFontMetrics fpsFontMetrics(fpsFont);
+		const int fpsLineHeight = fpsFontMetrics.height() + 2;
+		const int fpsLineWidth = this->width();
+		const int fpsMargin = 5 * mShared.GetScreenScaling();
+
+		mRenderer->RenderText( false, painter, mFpsCounter.GetTextString(), ColorPalette::Shared::GetTextQColor(), QRect(fpsMargin, fpsMargin + 0*fpsLineHeight, fpsLineWidth, fpsLineHeight), fpsFont, fpsFontMetrics, Qt::AlignLeft );
 
 #ifdef GRAPH_PERFORMANCESTATS
 		if (GetQtBaseManager()->GetMainWindow()->GetShowPerformanceInfo() == true)
@@ -283,7 +296,7 @@ void GraphWidget::paintGL()
 				gridTheoreticalFPS = 1000.0f / (gridRenderTime * 1000.0f);
 			mTempString.Format("Grid: %.1fms (%i FPS)", gridRenderTime * 1000.0f, (int)gridTheoreticalFPS);
 
-			mRenderer->RenderText( false, painter, mTempString, ColorPalette::Shared::GetTextQColor(), QRect(5*mShared.GetScreenScaling(), (2+1*15)*mShared.GetScreenScaling(), 200*mShared.GetScreenScaling(), 15*mShared.GetScreenScaling()), mShared.GetStandardFont(), mShared.GetStandardFontMetrics(), Qt::AlignLeft );
+			mRenderer->RenderText( false, painter, mTempString, ColorPalette::Shared::GetTextQColor(), QRect(fpsMargin, fpsMargin + 1*fpsLineHeight, fpsLineWidth, fpsLineHeight), fpsFont, fpsFontMetrics, Qt::AlignLeft );
 
 			// connection render time
 			float connectionTheoreticalFPS = 0.0;
@@ -291,7 +304,7 @@ void GraphWidget::paintGL()
 				connectionTheoreticalFPS = 1000.0f / (connectionRenderTime * 1000.0f);
 			mTempString.Format("Connections: %.1fms (%i FPS)", connectionRenderTime * 1000.0f, (int)connectionTheoreticalFPS);
 
-			mRenderer->RenderText( false, painter, mTempString, ColorPalette::Shared::GetTextQColor(), QRect(5*mShared.GetScreenScaling(), (2+2*15)*mShared.GetScreenScaling(), 200*mShared.GetScreenScaling(), 15*mShared.GetScreenScaling()), mShared.GetStandardFont(), mShared.GetStandardFontMetrics(), Qt::AlignLeft );
+			mRenderer->RenderText( false, painter, mTempString, ColorPalette::Shared::GetTextQColor(), QRect(fpsMargin, fpsMargin + 2*fpsLineHeight, fpsLineWidth, fpsLineHeight), fpsFont, fpsFontMetrics, Qt::AlignLeft );
 
 			// nodes render time
 			float nodeTheoreticalFPS = 0.0;
@@ -299,10 +312,10 @@ void GraphWidget::paintGL()
 				nodeTheoreticalFPS = 1000.0f / (nodeRenderTime  * 1000.0f);
 			mTempString.Format("Nodes: %.1fms (%i FPS)", nodeRenderTime * 1000.0f, (int)nodeTheoreticalFPS);
 
-			mRenderer->RenderText( false, painter, mTempString, ColorPalette::Shared::GetTextQColor(), QRect(5*mShared.GetScreenScaling(), (2+3*15)*mShared.GetScreenScaling(), 200*mShared.GetScreenScaling(), 15*mShared.GetScreenScaling()), mShared.GetStandardFont(), mShared.GetStandardFontMetrics(), Qt::AlignLeft );
+			mRenderer->RenderText( false, painter, mTempString, ColorPalette::Shared::GetTextQColor(), QRect(fpsMargin, fpsMargin + 3*fpsLineHeight, fpsLineWidth, fpsLineHeight), fpsFont, fpsFontMetrics, Qt::AlignLeft );
 
 			mTempString.Format( "Cache: TextPixmaps=%i, StaticTexts=%i", mRenderer->GetPixmapTextCache()->GetNumCachedElements(), mRenderer->GetStaticTextCache()->GetNumCachedElements() );
-			mRenderer->RenderText( false, painter, mTempString, ColorPalette::Shared::GetTextQColor(), QRect(5*mShared.GetScreenScaling(), (2+4*15)*mShared.GetScreenScaling(), 200*mShared.GetScreenScaling(), 15*mShared.GetScreenScaling()), mShared.GetStandardFont(), mShared.GetStandardFontMetrics(), Qt::AlignLeft );
+			mRenderer->RenderText( false, painter, mTempString, ColorPalette::Shared::GetTextQColor(), QRect(fpsMargin, fpsMargin + 4*fpsLineHeight, fpsLineWidth, fpsLineHeight), fpsFont, fpsFontMetrics, Qt::AlignLeft );
 		}
 #endif
 
@@ -1276,6 +1289,15 @@ void GraphWidget::OnContextMenuEvent()
 	// only add the create node menu entry in case we didn't click on a node
 	if (mMousePressEventNode == NULL)
 	{
+		// offer paste in empty graph area if clipboard contains graph nodes
+		if (CanPasteFromClipboard() == true)
+		{
+			QAction* pasteAction = menu.addAction("Paste");
+			pasteAction->setIcon(GetQtBaseManager()->FindIcon("Images/Icons/Paste.png"));
+			connect(pasteAction, SIGNAL(triggered()), this, SLOT(OnPasteObjectsAtMouse()));
+			menu.addSeparator();
+		}
+
 		// get the graph object factory
 		GraphObjectFactory* objectFactory = GetEngine()->GetGraphObjectFactory();
 
@@ -1373,6 +1395,11 @@ void GraphWidget::OnContextMenuEvent()
 	}
 	else
 	{
+		QAction* copyAction = menu.addAction("Copy");
+		copyAction->setIcon(GetQtBaseManager()->FindIcon("Images/Icons/Copy.png"));
+		connect(copyAction, SIGNAL(triggered()), this, SLOT(OnCopyObjects()));
+		menu.addSeparator();
+
 		// get the parent graph of the selected node
 		Graph* parentGraph = mMousePressEventNode->GetParent();
 
@@ -1508,7 +1535,7 @@ void GraphWidget::OnContextMenuEvent()
 
 
 // calculate the rect from the entire graph
-QRect GraphWidget::CalcRectFromGraph(Graph* graph)
+QRect GraphWidget::CalcRectFromGraph(Graph* graph) const
 {
 	QRect result;
 
@@ -1692,7 +1719,6 @@ void GraphWidget::OnSelectionChanged()
 
 void GraphWidget::OnCutObjects()
 {
-	return;
 	ClearCopyBuffer();
 
 	CopySelection();
@@ -1711,22 +1737,35 @@ void GraphWidget::OnCopyObjects()
 
 void GraphWidget::OnPasteObjects()
 {
-	// paste either over selected objects or at the last mouse position
+	LogDetailedInfo("GraphWidget::OnPasteObjects(): Triggered paste command.");
+
+	// paste either over selected objects, at the cursor when hovering, or at fallback position
 	QPoint pastePos;
-	if (mShared.GetNumSelectedNodes() == 0)
-		pastePos = mLocalMousePos;
-	else
+	if (mShared.GetNumSelectedNodes() > 0)
 		pastePos = CalcRectFromNodes(mShared.GetSelectedNodesArray()).center();
+	else if (underMouse())
+		pastePos = mGlobalMousePos;
+	else
+		pastePos = ComputePasteFallbackPosition();
 
 	PasteAt(pastePos);
 }
 
+void GraphWidget::OnPasteObjectsAtMouse()
+{
+	LogDetailedInfo("GraphWidget::OnPasteObjectsAtMouse(): Pasting at (%i, %i).", mGlobalMousePos.x(), mGlobalMousePos.y());
+	PasteAt(mGlobalMousePos);
+}
 
-// copy selected objets into buffers
+
+// copy selected objects into buffers
 void GraphWidget::CopySelection()
 {
-	// copy all nodes first
 	const uint32 numNodes = mShared.GetNumSelectedNodes();
+	if (numNodes == 0)
+		return;
+
+	// copy all nodes first
 	mCopiedNodes.Reserve(mCopiedNodes.Size() + numNodes);
 	for (uint32 i = 0; i < numNodes; ++i)
 	{
@@ -1737,34 +1776,318 @@ void GraphWidget::CopySelection()
 		copy->CreateDefaultAttributeValues();
 		copy->CopyFrom(*original);
 		copy->SetName(original->GetName());
+		copy->SetVisualPos(original->GetVisualPosX(), original->GetVisualPosY());
+		copy->SetCollapsedState(original->GetCollapsedState());
 		
 		mCopiedNodes.Add(copy);
 	}
 
-	// copy connections
+	// copy connections between selected nodes only, wire clones to cloned nodes
 	const uint32 numCons = mShared.GetNumSelectedConnections();
 	mCopiedConnections.Reserve(mCopiedConnections.Size() + numCons);
 	for (uint32 i = 0; i < numCons; ++i)
 	{
 		Connection* con = mShared.GetSelectedConnection(i);
+		Node* sourceNode = con->GetSourceNode();
+		Node* targetNode = con->GetTargetNode();
+
+		uint32 sourceIdx = CORE_INVALIDINDEX32;
+		uint32 targetIdx = CORE_INVALIDINDEX32;
+		for (uint32 j = 0; j < numNodes; ++j)
+		{
+			if (mShared.GetSelectedNode(j) == sourceNode)
+				sourceIdx = j;
+			if (mShared.GetSelectedNode(j) == targetNode)
+				targetIdx = j;
+		}
+		if (sourceIdx == CORE_INVALIDINDEX32 || targetIdx == CORE_INVALIDINDEX32)
+			continue;
+
 		Connection* copy = static_cast<Connection*>(con->Clone(mShownGraph));
+		copy->SetSourceNode(mCopiedNodes[sourceIdx]);
+		copy->SetTargetNode(mCopiedNodes[targetIdx]);
+		copy->SetSourcePort(con->GetSourcePort());
+		copy->SetTargetPort(con->GetTargetPort());
+		copy->CopyFrom(*con);
 		mCopiedConnections.Add(copy);
 	}
+
+	CopySelectionToClipboard();
+}
+
+
+void GraphWidget::CopySelectionToClipboard()
+{
+	const uint32 numNodes = mShared.GetNumSelectedNodes();
+	const uint32 numCons = mShared.GetNumSelectedConnections();
+	if (numNodes == 0)
+		return;
+
+	struct UuidMap
+	{
+		String mOldUuid;
+		String mNewUuid;
+	};
+
+	Array<UuidMap> uuidMappings;
+	uuidMappings.Reserve(numNodes);
+
+	// build JSON
+	Json json;
+	if (json.Parse("{}") == false)
+		return;
+
+	Json::Item rootItem = json.GetRootItem();
+	rootItem.AddString("graphType", mType == CLASSIFIER ? "classifier" : "statemachine");
+	Json::Item nodesItem = rootItem.AddArray("nodes");
+
+	// save selected nodes with remapped UUIDs
+	for (uint32 i = 0; i < numNodes; ++i)
+	{
+		Node* node = mShared.GetSelectedNode(i);
+		if (node == NULL)
+			continue;
+
+		String newUuid;
+		bool uuidIsUnique = false;
+		while (uuidIsUnique == false)
+		{
+			newUuid = GenerateRandomUuid();
+			uuidIsUnique = (newUuid.IsEmpty() == false);
+			if (uuidIsUnique == true)
+			{
+				const uint32 numMappings = uuidMappings.Size();
+				for (uint32 j = 0; j < numMappings; ++j)
+				{
+					if (uuidMappings[j].mNewUuid.IsEqualNoCase(newUuid.AsChar()) == true)
+					{
+						uuidIsUnique = false;
+						break;
+					}
+				}
+			}
+		}
+
+		UuidMap mapping;
+		mapping.mOldUuid = node->GetUuid();
+		mapping.mNewUuid = newUuid;
+		uuidMappings.Add(mapping);
+
+		Json::Item savedNodeItem = node->Save(json, nodesItem);
+		Json::Item uuidItem = savedNodeItem.Find("uuid");
+		if (uuidItem.IsString() == true)
+			uuidItem.SetString(newUuid.AsChar());
+		else
+			savedNodeItem.AddString("uuid", newUuid.AsChar());
+	}
+
+	const char* connKey = (mType == STATEMACHINE) ? "transitions" : "connections";
+	Json::Item connItem = rootItem.AddArray(connKey);
+
+	// save selected connections that connect two selected nodes and rewrite their node UUID references
+	for (uint32 i = 0; i < numCons; ++i)
+	{
+		Connection* con = mShared.GetSelectedConnection(i);
+		if (con == NULL || con->GetSourceNode() == NULL || con->GetTargetNode() == NULL)
+			continue;
+
+		const char* sourceOldUuid = con->GetSourceNode()->GetUuid();
+		const char* targetOldUuid = con->GetTargetNode()->GetUuid();
+		if (sourceOldUuid == NULL || targetOldUuid == NULL)
+			continue;
+
+		const char* sourceNewUuid = NULL;
+		const char* targetNewUuid = NULL;
+		const uint32 numMappings = uuidMappings.Size();
+		for (uint32 j = 0; j < numMappings; ++j)
+		{
+			if (sourceNewUuid == NULL && uuidMappings[j].mOldUuid.IsEqualNoCase(sourceOldUuid) == true)
+				sourceNewUuid = uuidMappings[j].mNewUuid.AsChar();
+			if (targetNewUuid == NULL && uuidMappings[j].mOldUuid.IsEqualNoCase(targetOldUuid) == true)
+				targetNewUuid = uuidMappings[j].mNewUuid.AsChar();
+		}
+
+		// skip connections that are not fully inside the copied node set
+		if (sourceNewUuid == NULL || targetNewUuid == NULL)
+			continue;
+
+		Json::Item savedConnectionItem = con->Save(json, connItem);
+		Json::Item sourceNodeItem = savedConnectionItem.Find("sourceNode");
+		Json::Item targetNodeItem = savedConnectionItem.Find("targetNode");
+
+		if (sourceNodeItem.IsString() == true)
+			sourceNodeItem.SetString(sourceNewUuid);
+		else
+			savedConnectionItem.AddString("sourceNode", sourceNewUuid);
+
+		if (targetNodeItem.IsString() == true)
+			targetNodeItem.SetString(targetNewUuid);
+		else
+			savedConnectionItem.AddString("targetNode", targetNewUuid);
+	}
+
+	String jsonString;
+	json.WriteToString(jsonString, false);
+
+	QMimeData* mimeData = new QMimeData();
+	mimeData->setData(CLIPBOARD_MIME_TYPE, QByteArray(jsonString.AsChar(), (int)jsonString.GetLength()));
+	QApplication::clipboard()->setMimeData(mimeData);
+}
+
+
+bool GraphWidget::PasteFromClipboard(QPoint targetPos)
+{
+	QClipboard* clipboard = QApplication::clipboard();
+	const QMimeData* mimeData = clipboard->mimeData();
+	if (mimeData == NULL || mimeData->hasFormat(CLIPBOARD_MIME_TYPE) == false)
+	{
+		LogDetailedInfo("GraphWidget::PasteFromClipboard(): Clipboard does not contain '%s'.", CLIPBOARD_MIME_TYPE);
+		return false;
+	}
+
+	QByteArray data = mimeData->data(CLIPBOARD_MIME_TYPE);
+	Json json;
+	if (json.Parse(data.constData()) == false)
+	{
+		LogWarning("GraphWidget::PasteFromClipboard(): Failed to parse clipboard payload.");
+		return false;
+	}
+
+	Json::Item rootItem = json.GetRootItem();
+	Json::Item graphTypeItem = rootItem.Find("graphType");
+	if (graphTypeItem.IsString() == false)
+	{
+		LogWarning("GraphWidget::PasteFromClipboard(): Clipboard payload missing graphType.");
+		return false;
+	}
+
+	const char* graphType = graphTypeItem.GetString();
+	const bool isClassifier = (mType == CLASSIFIER);
+	if ((isClassifier && String(graphType).IsEqual("classifier") == false) ||
+	    (isClassifier == false && String(graphType).IsEqual("statemachine") == false))
+	{
+		LogWarning("GraphWidget::PasteFromClipboard(): Clipboard graphType '%s' does not match current graph type.", graphType);
+		return false;
+	}
+
+	Json::Item nodesItem = rootItem.Find("nodes");
+	if (nodesItem.IsArray() == false || nodesItem.Size() == 0)
+	{
+		LogWarning("GraphWidget::PasteFromClipboard(): Clipboard payload has no nodes.");
+		return false;
+	}
+
+	const uint32 numNodesToLoad = nodesItem.Size();
+	const uint32 nodeCountBefore = mShownGraph->GetNumNodes();
+	LogDetailedInfo("GraphWidget::PasteFromClipboard(): Loading %i node(s) into graph '%s'.", numNodesToLoad, mShownGraph->GetName());
+
+	mShownGraph->SetEmitEvents(false);
+	const bool loadOk = GraphImporter::LoadNodesAndConnections(json, rootItem, mShownGraph);
+	mShownGraph->SetEmitEvents(true);
+
+	if (loadOk == false)
+	{
+		// Roll back partially loaded nodes to keep graph stable on failed paste.
+		while (mShownGraph->GetNumNodes() > nodeCountBefore)
+		{
+			Node* nodeToRemove = mShownGraph->GetNode(mShownGraph->GetNumNodes() - 1);
+			mShownGraph->RemoveNode(nodeToRemove);
+		}
+		LogWarning("GraphWidget::PasteFromClipboard(): Import failed, rolled back partial paste.");
+		return false;
+	}
+
+	const uint32 nodeCountAfter = mShownGraph->GetNumNodes();
+	if (nodeCountAfter <= nodeCountBefore)
+	{
+		LogWarning("GraphWidget::PasteFromClipboard(): No nodes were added by clipboard import.");
+		return false;
+	}
+
+	// Do not re-init nodes after importing connections.
+	// Re-initializing here can recreate ports and break newly imported connection linkage.
+
+	// apply position offset to newly loaded nodes
+
+	// compute bounding rect of pasted nodes and center
+	Array<Node*> pastedNodes;
+	pastedNodes.Reserve(numNodesToLoad);
+	for (uint32 i = nodeCountBefore; i < nodeCountAfter; ++i)
+		pastedNodes.Add(mShownGraph->GetNode(i));
+
+	QRect pasteRect = CalcRectFromNodes(pastedNodes);
+	QPoint pasteCenter = pasteRect.center();
+	QPoint offset = targetPos - pasteCenter;
+
+	for (uint32 i = 0; i < pastedNodes.Size(); ++i)
+	{
+		Node* node = pastedNodes[i];
+		node->SetVisualPos(node->GetVisualPosX() + offset.x(), node->GetVisualPosY() + offset.y());
+	}
+
+	// select pasted nodes
+	mShared.UnselectAllNodes(false);
+	mShared.UnselectAllConnections(false);
+	for (uint32 i = 0; i < pastedNodes.Size(); ++i)
+		mShared.SelectNode(pastedNodes[i], false);
+	mShared.EmitSelectionChangedSignal();
+	LogDetailedInfo("GraphWidget::PasteFromClipboard(): Successfully pasted %i node(s).", pastedNodes.Size());
+
+	return true;
 }
 
 // delete objects in buffer
 void GraphWidget::ClearCopyBuffer()
 {
-	DestructArray(mCopiedNodes);
 	DestructArray(mCopiedConnections);
+	DestructArray(mCopiedNodes);
+}
+
+
+bool GraphWidget::CanPasteFromClipboard() const
+{
+	QClipboard* clipboard = QApplication::clipboard();
+	if (clipboard == NULL)
+		return false;
+
+	const QMimeData* mimeData = clipboard->mimeData();
+	return (mimeData != NULL && mimeData->hasFormat(CLIPBOARD_MIME_TYPE));
+}
+
+
+QPoint GraphWidget::ComputePasteFallbackPosition() const
+{
+	if (mShownGraph == NULL)
+		return QPoint(0, 0);
+
+	QRect graphRect = CalcRectFromGraph(mShownGraph);
+	if (graphRect.isEmpty() == false)
+	{
+		// paste below-right of existing nodes
+		const int32 offset = 40;
+		return graphRect.bottomRight() + QPoint(offset, offset);
+	}
+
+	// empty graph: use viewport center in graph coordinates
+	QPoint viewportCenter(width() / 2, height() / 2);
+	return GraphHelpers::LocalToGlobal(mShared.GetTransform(), viewportCenter);
 }
 
 
 void GraphWidget::PasteAt(QPoint targetPos)
 {
-	// nothing was copied
-	if (mCopiedNodes.Size() == 0)
+	if (mShownGraph == NULL)
 		return;
+
+	// Prefer clipboard import path for all pastes. It remaps UUIDs and is safer than in-memory reconstruction.
+	if (CanPasteFromClipboard() == true && PasteFromClipboard(targetPos) == true)
+		return;
+
+	// no local copy buffer available
+	if (mCopiedNodes.Size() == 0)
+	{
+		return;
+	}
 
 	// mode 1: copy attributes from a single node to another one of the same type
 	if (mShared.GetNumSelectedNodes() == 1 && mCopiedNodes.Size() == 1)
@@ -1780,18 +2103,9 @@ void GraphWidget::PasteAt(QPoint targetPos)
 		}
 
 	}
-	// mode 2: paste multiple object
+	// mode 2: paste multiple objects
 	else
 	{
-		// NOTE: disabled until fixed
-
-		return;
-
-		// remove selected objects first
-		//if (mShared.GetNumSelectedNodes() > 0)
-		//	OnRemoveSelected();
-
-		
 		const uint32 numNodes = mCopiedNodes.Size();
 		const uint32 numCons = mCopiedConnections.Size();
 
@@ -1812,6 +2126,28 @@ void GraphWidget::PasteAt(QPoint targetPos)
 			copy->CreateDefaultAttributeValues();
 			copy->SetName(original->GetName());
 			copy->CopyFrom(*mCopiedNodes[i]);
+
+			// Ensure each in-memory pasted node gets a unique UUID.
+			String uniqueUuid;
+			bool uuidIsUnique = false;
+			while (uuidIsUnique == false)
+			{
+				uniqueUuid = GenerateRandomUuid();
+				uuidIsUnique = (uniqueUuid.IsEmpty() == false && mShownGraph->FindNodeByUuid(uniqueUuid.AsChar()) == NULL);
+				if (uuidIsUnique == true)
+				{
+					const uint32 numAlreadyPastedNodes = pasteNodes.Size();
+					for (uint32 j = 0; j < numAlreadyPastedNodes; ++j)
+					{
+						if (pasteNodes[j]->GetUuidString().IsEqualNoCase(uniqueUuid.AsChar()) == true)
+						{
+							uuidIsUnique = false;
+							break;
+						}
+					}
+				}
+			}
+			copy->SetUuid(uniqueUuid.AsChar());
 
 			// move to new pos
 			copy->SetVisualPos(copy->GetVisualPosX() + offset.x(), copy->GetVisualPosY() + offset.y());

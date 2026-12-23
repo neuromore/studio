@@ -96,6 +96,8 @@ class ENGINE_API Sensor
 		// Contact Quality 
 		//
 
+		// Ordered worst to best: callers compare these numerically to find the worst
+		// contact across a set of sensors, so new levels have to keep that ordering.
 		enum EContactQuality
 		{
 			CONTACTQUALITY_NOT_AVAILABLE = 0,
@@ -104,6 +106,7 @@ class ENGINE_API Sensor
 			CONTACTQUALITY_POOR = 3,
 			CONTACTQUALITY_FAIR = 4,
 			CONTACTQUALITY_GOOD = 5,
+			CONTACTQUALITY_EXCELLENT = 6,
 		};
 
 		bool HasContactQuality() const											{ return mContactQuality != CONTACTQUALITY_NOT_AVAILABLE; }

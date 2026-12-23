@@ -71,7 +71,7 @@ HeartRateWidget::HeartRateWidget(QWidget* parent) : QWidget(parent)
 	mHeartRateLabel = new QLabel();
 	mHeartRateLabel->setStyleSheet("QLabel { color : white; }");
 	QFont heartRateFont = mHeartRateLabel->font();
-	heartRateFont.setPixelSize(50);
+	heartRateFont.setPixelSize(QtBaseManager::ScaledPixelSize(50));
 	mHeartRateLabel->setFont(heartRateFont);
 	mHeartRateLabel->setText( "" );
 	hLayout->addWidget( mHeartRateLabel, 0, Qt::AlignCenter );
@@ -91,7 +91,7 @@ HeartRateWidget::HeartRateWidget(QWidget* parent) : QWidget(parent)
 	QLabel* bpmLabel = new QLabel();
 	bpmLabel->setStyleSheet("QLabel { color : white; }");
 	QFont bpmFont = bpmLabel->font();
-	bpmFont.setPixelSize(30);
+	bpmFont.setPixelSize(QtBaseManager::ScaledPixelSize(30));
 	bpmLabel->setFont(bpmFont);
 	bpmLabel->setText( "BPM" );
 	rightVLayout->addWidget( bpmLabel, 0, Qt::AlignCenter );

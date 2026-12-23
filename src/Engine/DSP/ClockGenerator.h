@@ -80,7 +80,7 @@ class ENGINE_API ClockGenerator
 		uint64 PopOldestTick();
 
 		// get the time of a tick
-		Core::Time GetTickTime(uint64 tickIndex) const				{ return mStartTime + Core::Time( (tickIndex+1) / mFrequency); }
+		Core::Time GetTickTime(uint64 tickIndex) const				{ if (mFrequency == 0) return mStartTime; return mStartTime + Core::Time( (tickIndex+1) / mFrequency); }
 
 		// get the time of the last tick (does not equal elapsed time)
 		Core::Time GetLastTickTime() const							{ return mElapsedTime; }

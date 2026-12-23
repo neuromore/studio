@@ -83,6 +83,7 @@ public:
 
    bool HasEegContactQualityIndicator() override { return IsTestRunning(); }
    double GetImpedance(uint32 neuroSensorIndex) override;
+   bool HasImpedanceMeasurement() const override { return true; }
 
 
    inline Sensor* GetSensorMode() { return mSensorMode; }

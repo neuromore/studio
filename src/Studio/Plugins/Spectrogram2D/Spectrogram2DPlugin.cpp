@@ -60,10 +60,9 @@ void Spectrogram2DPlugin::RegisterAttributes()
 	// register base class attributes
 	Plugin::RegisterAttributes();
 
-	bool multiViewChecked = true;
-	// multi view
+	// multi view. The default comes from the branding.
 	AttributeSettings* attributeSettings = RegisterAttribute("Multi View", "multiView", "", ATTRIBUTE_INTERFACETYPE_CHECKBOX);
-	attributeSettings->SetDefaultValue(AttributeBool::Create(multiViewChecked));
+	attributeSettings->SetDefaultValue(AttributeBool::Create(Branding::DefaultSpectrogramMultiView));
 
 	// show zero Hz bin
 	attributeSettings = RegisterAttribute("Show 0Hz Bin", "show0HzBin", "", Core::ATTRIBUTE_INTERFACETYPE_CHECKBOX);
@@ -78,6 +77,37 @@ void Spectrogram2DPlugin::RegisterAttributes()
 		// show zero Hz bin
 	attributeSettings = RegisterAttribute("Horizontal View", "horizontalView", "", Core::ATTRIBUTE_INTERFACETYPE_CHECKBOX);
 	attributeSettings->SetDefaultValue(AttributeBool::Create(true));
+
+	// amplitude scaling. The default comes from the branding, see Branding.h.
+	attributeSettings = RegisterAttribute("Auto Scale", "autoScale", "", Core::ATTRIBUTE_INTERFACETYPE_CHECKBOX);
+	attributeSettings->SetDefaultValue(AttributeBool::Create(Branding::DefaultSpectrogramAutoScale));
+
+	// fixed amplitude ceiling, only used while auto scaling is off. Delta artifacts run
+	// well past 100 on some headsets, which flattens every other band when the scale
+	// follows them; pinning the ceiling lets delta clip and keeps the rest readable.
+	attributeSettings = RegisterAttribute("Max Amplitude", "maxAmplitude", "", ATTRIBUTE_INTERFACETYPE_FLOATSLIDER);
+	attributeSettings->SetDefaultValue( AttributeFloat::Create(Branding::DefaultSpectrogramMaxAmplitude) );
+	attributeSettings->SetMinValue( AttributeFloat::Create(1.0f) );
+	attributeSettings->SetMaxValue( AttributeFloat::Create(200.0f) );
+
+	// This plugin draws raw device channels, so nothing upstream removes electrode drift
+	// or mains pickup the way a classifier's filters would. Both are suppressed here for
+	// display. On by default: drift otherwise owns the scale, and covering both mains
+	// frequencies means one build reads correctly in 50 Hz and 60 Hz regions.
+	//
+	// 0.75 Hz keeps low Delta activity visible. Zeroing bins is a brick wall, so the
+	// display shows slightly less just below the cutoff than a gradual filter passes.
+	attributeSettings = RegisterAttribute("High-Pass (Hz)", "highPassFreq", "", ATTRIBUTE_INTERFACETYPE_FLOATSLIDER);
+	attributeSettings->SetDefaultValue( AttributeFloat::Create(0.75f) );
+	attributeSettings->SetMinValue( AttributeFloat::Create(0.0f) );
+	attributeSettings->SetMaxValue( AttributeFloat::Create(10.0f) );
+
+	// mains notches are regional, so both defaults come from the branding.
+	attributeSettings = RegisterAttribute("Notch 50 Hz", "notch50", "", Core::ATTRIBUTE_INTERFACETYPE_CHECKBOX);
+	attributeSettings->SetDefaultValue(AttributeBool::Create(Branding::DefaultSpectrogramNotch50));
+
+	attributeSettings = RegisterAttribute("Notch 60 Hz", "notch60", "", Core::ATTRIBUTE_INTERFACETYPE_CHECKBOX);
+	attributeSettings->SetDefaultValue(AttributeBool::Create(Branding::DefaultSpectrogramNotch60));
 
 	// create default attribute values
 	CreateDefaultAttributeValues();
@@ -227,6 +257,7 @@ void Spectrogram2DPlugin::ReInit()
 		analyzer->SetInput(channel);
 		analyzer->Setup(settings);
 		analyzer->SetUseZeroPadding(true);
+		analyzer->SetRemoveDC(true);
 		analyzer->ReInit();
 
 		// store everythin in the lists
@@ -294,8 +325,44 @@ void Spectrogram2DPlugin::UpdateInterface()
 		Channel<Spectrum>* spectra = mSpectrumAnalyzers[i]->GetOutput()->AsType<Spectrum>();
 		spectra->CalculateAverage(&mAverageSpectra[i]);
 
+		// mAverageSpectra is this plugin's own copy, rebuilt above on every update, so
+		// filtering it here cannot affect anything else reading the analyzer output
+		ApplyDisplayFilters(mAverageSpectra[i]);
+
 		mSpectrumWidget->UpdateSpectrum(i, &mAverageSpectra[i]);
 		mViewedSpectrums[i] = &mAverageSpectra[i];
+	}
+}
+
+
+// Zero the bins the display filters remove. Done in the frequency domain rather than
+// with a time-domain filter: the spectrum is already computed, so this is an exact
+// brick wall with no transition band or ringing to reason about, and zeroed bins also
+// drop out of Spectrum::CalcMaxBin, which stops auto scaling chasing drift and mains.
+void Spectrogram2DPlugin::ApplyDisplayFilters(Spectrum& spectrum) const
+{
+	// mains bands, wide enough to cover the line and the drift either side of it
+	const double notch50Min = 48.0, notch50Max = 52.0;
+	const double notch60Min = 58.0, notch60Max = 62.0;
+
+	const double highPass = GetHighPassFrequency();
+	const bool   notch50  = GetNotch50();
+	const bool   notch60  = GetNotch60();
+
+	if (highPass <= 0.0 && notch50 == false && notch60 == false)
+		return;
+
+	const uint32 numBins = spectrum.GetNumBins();
+	for (uint32 i = 0; i < numBins; ++i)
+	{
+		const double frequency = spectrum.CalcFrequency(i);
+
+		const bool removed = (highPass > 0.0 && frequency < highPass)
+		                  || (notch50 == true && frequency >= notch50Min && frequency <= notch50Max)
+		                  || (notch60 == true && frequency >= notch60Min && frequency <= notch60Max);
+
+		if (removed == true)
+			spectrum.SetBin(i, Complex());
 	}
 }
 

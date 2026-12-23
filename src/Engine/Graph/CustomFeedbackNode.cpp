@@ -154,9 +154,10 @@ void CustomFeedbackNode::Update(const Time& elapsed, const Time& delta)
 	bool outOfRange = false;
 	for (uint32 i=0; i<numSamples; ++i)
 	{
-		const uint32 sampleIndex = lastSampleIndex - i;
-		if (i>lastSampleIndex)
+		// check for potential underflow BEFORE computing the index
+		if (i > lastSampleIndex)
 			break;
+		const uint32 sampleIndex = lastSampleIndex - i;
 
 		double value = channel->GetSample(sampleIndex); 
 		
@@ -336,7 +337,7 @@ bool CustomFeedbackNode::IsOscAddressUnique(const char* address)
 	{
 		LogError("Cannot create unique feedback OSC address. Feedback node is not part of a valid classifier.");
 		CORE_ASSERT(false);
-		return "";
+		return false;
 	}
 
 	// down-cast graph to a classifier

@@ -21,7 +21,12 @@
 
 //#define CUSTOM_DEFAULT_LAYOUT ":/Layouts/Neurofeedback.layout"
 
+// Smaller icon size on Windows to compensate for Qt DPI scaling
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+#define DEFAULT_ICONSIZE 13
+#else
 #define DEFAULT_ICONSIZE 20
+#endif
 
 
 // memory categories

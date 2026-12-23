@@ -234,10 +234,18 @@ void ProcessorNode::Update(const Time& elapsed, const Time& delta)
 
 	if (mIsInitialized == true)
 	{
+		// While the session is paused the processors keep running but stop accumulating, so
+		// scores and learned state do not move while the client is not training. Driving it
+		// here covers every processor node instead of each one plumbing it separately.
+		const bool isFrozen = (mParentGraph != NULL && mParentGraph->IsPaused());
+
 		// update all processors
 		uint32 numProcessors = mProcessors.Size();
 		for (uint32 i = 0; i < numProcessors; ++i)
+		{
+			mProcessors[i]->SetFrozen(isFrozen);
 			mProcessors[i]->Update(elapsed, delta);
+		}
 	}
 	else
 	{

@@ -49,6 +49,7 @@ Classifier::Classifier(Graph* parentNode) : Graph(parentNode)
 	
 	mIsDirty		= false;
 	mIsFinalized	= false;
+	mIsPaused		= false;
 	mBufferDuration	= 10.0;
 
 	Core::AttributeSettings* attribInitTime = RegisterAttribute("Init Time (s)", "InitTime", "Required initialization time until classifier is stable.", Core::ATTRIBUTE_INTERFACETYPE_FLOATSPINNER);
@@ -82,15 +83,14 @@ void Classifier::Update(const Time& elapsed, const Time& delta)
 	// Phase 1: Finalize  (only required if graph can change between updates)
 	//       note: as unituitive as it sounds, the reinit must happen _after_ the update!
 	// finalize classifier, if not already
-	//if (mIsFinalized == false)
-	// FIXME execute finalize only if something changed (not working correctly, ReinitAsync() is not called at every required action which leaves the classifier partially uninitialized)
-	Finalize(elapsed, delta);
+	if (mIsFinalized == false)
+		Finalize(elapsed, delta);
 
 	if (mCreud.Execute() == true)
 	{
 		/////////////////////////////////////////////////////////////
 		// Phase 2: Update
-		
+
 		// reset update ready flags for all nodes
 		ResetUpdateReadyFlags();
 
@@ -98,6 +98,17 @@ void Classifier::Update(const Time& elapsed, const Time& delta)
 		const uint32 numEndNodes = mEndNodes.Size();
 		for (uint32 i = 0; i<numEndNodes; ++i)
 			mEndNodes[i]->Update(elapsed, delta);
+
+		// Re-collect view channels if any ViewNode's enabled state changed at runtime
+		const uint32 numViewNodes = mViewNodes.Size();
+		for (uint32 i = 0; i < numViewNodes; ++i)
+		{
+			if (mViewNodes[i]->HasEnableValueChanged())
+			{
+				CollectViewChannels();
+				break;
+			}
+		}
 	}
 
 	// always update channel activity (but only required for rendering) 
@@ -120,19 +131,28 @@ void Classifier::Reset()
 {
 	// reset all nodes
 	Graph::Reset();
+
+	// mark for re-finalization so the next Update() re-initializes all nodes
+	ReInitAsync();
 }
 
 void Classifier::ResetOnSessionStart()
 {
 	uint32 num;
 
-	// reset some nodes
+	// reset nodes that need a clean session start
+	// all OutputNodes (including FeedbackNodes) must be reset so that data
+	// recorded during the Init Time period (which contains FFT startup
+	// spikes) is cleared before the session actually begins recording
 	num = GetNumNodes();
 	for (uint32_t i = 0; i < num; i++) {
 		Node* n = GetNode(i);
 		if (n->GetType() == FileWriterNode::TYPE_ID || n->GetNodeType() == OutputNode::NODE_TYPE)
 			n->Reset();
 	}
+
+	// mark for re-finalization so the next Update() re-initializes the reset nodes
+	ReInitAsync();
 }
 
 // force reinit during next update
@@ -712,13 +732,21 @@ void Classifier::CollectViewChannels()
 
 	// 1) count the number of view node channels
 	const uint32 numViewNodes = mViewNodes.Size();
+	uint32 numSkippedNodes = 0;
 	for (uint32 i = 0; i < numViewNodes; ++i)
 	{
 		ViewNode* node = mViewNodes[i];
 
-		// node is disabled
+		// node is disabled or not initialized - skip with diagnostic logging
 		if (node->GetEnableValue() == false || node->IsInitialized() == false)
+		{
+			numSkippedNodes++;
+			LogDebug("CollectViewChannels: Skipping ViewNode '%s' (enabled=%s, initialized=%s)",
+				node->GetName(),
+				node->GetEnableValue() ? "true" : "false",
+				node->IsInitialized() ? "true" : "false");
 			continue;
+		}
 
 		// double channels
 		if (node->GetNumDoubleChannels() > 0)
@@ -818,7 +846,13 @@ void Classifier::CollectViewChannels()
 
 		}
 	}
-	
+
+	// Log summary for debugging empty view issues
+	if (numSkippedNodes > 0 || numDoubleViews == 0)
+	{
+		LogDebug("CollectViewChannels: Summary - %u ViewNodes total, %u skipped, %u double views, %u spectrum views",
+			numViewNodes, numSkippedNodes, numDoubleViews, numSpectrumViews);
+	}
 }
 
 
@@ -1048,6 +1082,9 @@ void Classifier::OnGraphModified(Graph* graph, GraphObject* object)
 
 	// immediately update nodes lists
 	CollectObjects();
+
+	// mark for re-finalization since graph structure changed
+	ReInitAsync();
 }
 
 

@@ -37,10 +37,15 @@ class ParametersWidget : public QScrollArea, public Core::EventHandler
 	Q_OBJECT
 	public:
 		ParametersWidget(QWidget* parent);
+		/// Classifier-only UI (e.g. Experience Wizard): no global graph event subscription.
+		ParametersWidget(QWidget* parent, Classifier* classifier);
 		virtual ~ParametersWidget();
 
 		// reinit plugin for parameters
 		void ReInit(Classifier* classifier);
+
+		/// Write widget state into the classifier's ParameterNodes (same as dock on session start).
+		void CommitParameterValues();
 		
 		// called regularily to update the information on the interface
 		void UpdateInterface();
@@ -61,6 +66,7 @@ class ParametersWidget : public QScrollArea, public Core::EventHandler
 
 	private:
 		Classifier*								mClassifier;
+		bool									mRegisterEventHandler;
 		QVBoxLayout*							mMainLayout;
 
 		Core::Array<ParameterWidget*>			mWidgets;

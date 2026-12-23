@@ -53,7 +53,7 @@ class DeviceSelectionWidget : public QComboBox, public Core::EventHandler
 		virtual void OnActiveBciChanged(BciDevice* device) override;
 		virtual void OnDeviceAdded(Device* device) override;
 		virtual void OnRemoveDevice(Device* device) override;
-		virtual void OnDeviceRemoved(Device* device) override;
+		virtual void OnDeviceRemoved(uint32 deviceId) override;
 		// ----------------------------------------------------
 
 	signals:

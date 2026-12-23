@@ -267,7 +267,7 @@ void DeviceSelectionWidget::OnRemoveDevice(Device* device)
 
 
 // post-deletion event -> nothing to do?
-void DeviceSelectionWidget::OnDeviceRemoved(Device* device)
+void DeviceSelectionWidget::OnDeviceRemoved(uint32 deviceId)
 {
 }
 

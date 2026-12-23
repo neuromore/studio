@@ -55,8 +55,10 @@ void HrvTimeDomain::RMSSD(ChannelReader* inputReader, Channel<double>* output)
 			sumSSD += sd * sd;
 		}
 
-		// 3) root of mean SSD
-		const double rmssd = Math::SqrtD( sumSSD / (numSamples - 1) ); 
+		// 3) root of mean SSD - guard against division by zero
+		double rmssd = 0.0;
+		if (numSamples > 1)
+			rmssd = Math::SqrtD( sumSSD / (numSamples - 1) );
 
 		output->AddSample(rmssd);
 	}
@@ -85,6 +87,13 @@ void HrvTimeDomain::SDSD(ChannelReader* inputReader, Channel<double>* output)
 			const double sd = epoch.GetSample(s) - epoch.GetSample(s + 1);
 			buff += sd;
 		}
+		// Guard against division by zero
+		if (numSamples <= 1)
+		{
+			output->AddSample(0.0);
+			continue;
+		}
+
 		const double mean = buff / (numSamples - 1);
 
 		// 2) calculate variance
@@ -97,8 +106,8 @@ void HrvTimeDomain::SDSD(ChannelReader* inputReader, Channel<double>* output)
 		}
 		const double variance = buff / (numSamples - 1);
 
-		// 3) standard deviation
-		const double sdsd = Math::Sqrt(variance);
+		// 3) standard deviation - use SqrtD for consistency
+		const double sdsd = Math::SqrtD(variance);
 
 		output->AddSample(sdsd);
 	}
@@ -153,12 +162,12 @@ void HrvTimeDomain::RRX(ChannelReader* inputReader, Channel<double>* output, dou
 
 		count = 0;
 
-		// count number of successive differences that are > X ms
+		// count number of successive differences that are > X ms (absolute value)
 		const uint32 numSamples = epoch.GetNumSamples();
 		for (uint32 s = 0; s < numSamples - 1; s++)		// Note: epoch length is always > 1!
 		{
 			const double sd = epoch.GetSample(s) - epoch.GetSample(s + 1);
-			if (sd > seconds)
+			if (Math::AbsD(sd) > seconds)
 				count++;
 		}
 
@@ -167,12 +176,12 @@ void HrvTimeDomain::RRX(ChannelReader* inputReader, Channel<double>* output, dou
 }
 
 
-// pRR50, pRR20, etc.. whatever :)
-void HrvTimeDomain::pRRX(ChannelReader* inputReader, Channel<double>* output, double millisecs)
+// pRRX: percentage of successive differences exceeding threshold
+void HrvTimeDomain::pRRX(ChannelReader* inputReader, Channel<double>* output, double millisecondsThreshold)
 {
 	// for counting samples
 	uint32 count = 0;
-	const double seconds = millisecs / 1000;
+	const double secondsThreshold = millisecondsThreshold / 1000.0;
 
 	// process all input epochs
 	const uint32 numEpochs = inputReader->GetNumEpochs();
@@ -183,16 +192,20 @@ void HrvTimeDomain::pRRX(ChannelReader* inputReader, Channel<double>* output, do
 
 		count = 0;
 
-		// count number of successive differences that are > X ms
+		// count number of successive differences that are > X ms (absolute value)
 		const uint32 numSamples = epoch.GetNumSamples();
 		for (uint32 s = 0; s < numSamples - 1; s++)		// Note: epoch length is always > 1!
 		{
 			const double sd = epoch.GetSample(s) - epoch.GetSample(s + 1);
-			if (sd > seconds)
+			if (Math::AbsD(sd) > secondsThreshold)
 				count++;
 		}
 
-		const double pRR = (double)count / (double)(numSamples - 1);
+		// Guard against division by zero
+		double pRR = 0.0;
+		if (numSamples > 1)
+			pRR = (double)count / (double)(numSamples - 1);
+
 		output->AddSample(pRR);
 	}
 }

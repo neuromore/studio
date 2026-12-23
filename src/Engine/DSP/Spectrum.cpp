@@ -55,6 +55,11 @@ double Spectrum::GetFrequencyDecibels(double value)
 {
 	// convert the magnitude to dB value (power quantity)
 	// http://en.wikipedia.org/wiki/Decibel
+
+	// protect against log10(0) which returns -infinity
+	if (Core::Math::AbsD(value) <= Core::Math::epsilon)
+		return -120.0;  // return minimum dB threshold
+
 	return 10.0 * log10( value * value );
 }
 
@@ -67,7 +72,7 @@ double Spectrum::CalcFrequency(uint32 index) const
 	if (numBins == 0)
 		 return 0;
 	if (numBins == 1)
-		 return mMaxFrequency;
+		 return 0;
 
 	const double normalizedIndex = index / (double)(numBins-1);
 	return normalizedIndex * mMaxFrequency;
@@ -91,8 +96,10 @@ uint32 Spectrum::CalcBinIndex(double frequency) const
 
 	// index 0		 equals dc bin
 	// index numBins equals mMaxFrequency   <- ??????
-	const uint32 index = frequency / mMaxFrequency * (GetNumBins()-1);		// NOTE we subtract the DC bin here
-	return index;
+	const uint32 index = (uint32)(frequency / mMaxFrequency * (GetNumBins()-1) + 0.5);		// NOTE we subtract the DC bin here
+
+	// clamp to valid range to prevent overflow due to floating point precision
+	return Min(index, GetNumBins()-1);
 }
 
 
@@ -140,6 +147,10 @@ double Spectrum::CalcMaxBin(uint32 startBinIndex, uint32 endBinIndex) const
 	if (startBinIndex == 0 && endBinIndex == 0)
 		endBinIndex = mBins.Size() - 1;
 
+	// clamp endBinIndex to valid range
+	if (mBins.Size() > 0)
+		endBinIndex = Min(endBinIndex, mBins.Size() - 1);
+
 	// iterate from the start bin index to the end bin index
 	for (uint32 i=startBinIndex; i<=endBinIndex; ++i)
 		result = Max<double>( result, GetBin(i) );
@@ -159,6 +170,10 @@ double Spectrum::CalcMinBin(uint32 startBinIndex, uint32 endBinIndex) const
 	// automatically calculate maximum over the whole range if arguments are zero
 	if (startBinIndex == 0 && endBinIndex == 0)
 		endBinIndex = mBins.Size() - 1;
+
+	// clamp endBinIndex to valid range
+	if (mBins.Size() > 0)
+		endBinIndex = Min(endBinIndex, mBins.Size() - 1);
 
 	// iterate from the start bin index to the end bin index
 	for (uint32 i = startBinIndex; i <= endBinIndex; ++i)

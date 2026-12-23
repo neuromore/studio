@@ -95,9 +95,12 @@ void LinearFilterProcessor::Update()
 	Channel<double>*	output			= GetOutput()->AsType<double>();
 	const uint32		numNewSamples	= input->GetNumNewSamples();
 
-	// TODO: implement other filters and remove this
+	// only Butterworth filter is currently implemented
 	if (mSettings.mFilterMethod != Filter::BUTTERWORTH)
+	{
+		LogWarning("LinearFilterProcessor: Only Butterworth filter is implemented, filter method %d not supported", (int)mSettings.mFilterMethod);
 		return;
+	}
 
 	if (numNewSamples == 0)
 		return;
@@ -114,7 +117,9 @@ void LinearFilterProcessor::Update()
 		result = mFilter->Evaluate(sample);
 
 		// ignore invalid samples
-		if (Math::IsValidNumberD(result) == false || Math::AbsD(result) > 10e12)		// NOTE arbitrary max value of 10e12!
+		// Threshold prevents numerical instability from filter pole/zero configurations
+		// that can cause exponential growth. This is a safety measure for real-time DSP.
+		if (Math::IsValidNumberD(result) == false || Math::AbsD(result) > 10e12)
 			result = 0;
 
 		// add output samples

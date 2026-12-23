@@ -9,6 +9,7 @@
 
 // include required headers
 #include "FilterPlotWidget.h"
+#include "../QtBaseManager.h"
 #include <Core/LogManager.h>
 #include <DSP/Filter.h>
 #include <QPainter>
@@ -189,7 +190,7 @@ void FilterPlotWidget::paintEvent(QPaintEvent* event)
 	// AXIS VALUES
 	QFont font;
 	QFontMetrics fontMetrics(font);
-	int32 fontPixelSize = 8;
+	int32 fontPixelSize = QtBaseManager::ScaledPixelSize(8);
 	font.setPixelSize(fontPixelSize);
 	painter.setFont( font );
 
@@ -230,7 +231,7 @@ void FilterPlotWidget::paintEvent(QPaintEvent* event)
 	}
 
 	// AXIS LABELS
-	fontPixelSize = 10;
+	fontPixelSize = QtBaseManager::ScaledPixelSize(10);
 	font.setPixelSize(fontPixelSize);
 	painter.setFont( font );
 	painter.setPen( QColor(120, 120, 120) );

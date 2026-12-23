@@ -368,7 +368,7 @@ void GraphRenderer::RenderNode(Graph* graph, Node* node, QPainter& painter, cons
 		painter.setBrush(bgGradient);
 		
 		QPen borderPen = QPen(borderColor);
-		borderPen.setWidth(borderWidth * mShared->GetScreenScaling());
+		borderPen.setWidth(borderWidth);
 
 		// used dashed border and more transparencyif node is not uninitialized
 		if (node->IsInitialized() == false || node->IsEnabled() == false || node->IsLocked() == true)
@@ -490,9 +490,13 @@ void GraphRenderer::RenderNode(Graph* graph, Node* node, QPainter& painter, cons
 		if (node->HasError() == true)
 		{
 			#ifndef SCREENSHOT_MODE
-			
+
 			// pixmap and position
+		#ifdef NEUROMORE_PLATFORM_WINDOWS
+			int pixmapSize = (21.0 * mShared->GetScreenScaling());
+		#else
 			int pixmapSize = (32.0 * mShared->GetScreenScaling());
+		#endif
 			//int halfPixmapSize = pixmapSize / 2;
 			QPixmap pixmap = GetQtBaseManager()->FindIcon("Images/Icons/Error.png").pixmap(pixmapSize, pixmapSize);
 			const int iconLeft = rect.left() + (rect.width() - pixmapSize) / 2;
@@ -538,7 +542,11 @@ void GraphRenderer::RenderNode(Graph* graph, Node* node, QPainter& painter, cons
 		{
 
 			// pixmap and position
+		#ifdef NEUROMORE_PLATFORM_WINDOWS
+			int pixmapSize = (21.0 * mShared->GetScreenScaling());
+		#else
 			int pixmapSize = (32.0 * mShared->GetScreenScaling());
+		#endif
 			//int halfPixmapSize = pixmapSize / 2;
 			QPixmap pixmap = GetQtBaseManager()->FindIcon( node->IsDeprecated() ? "Images/Icons/Warning.png" : "Images/Icons/Bug.png").pixmap(pixmapSize, pixmapSize);
 			const int iconLeft = rect.left() + (rect.width() - pixmapSize) / 2;
@@ -581,7 +589,7 @@ void GraphRenderer::RenderNode(Graph* graph, Node* node, QPainter& painter, cons
 		painter.setBrush(bgGradient);
 
 		QPen borderPen = QPen(borderColor);
-		borderPen.setWidth(borderWidth * mShared->GetScreenScaling());
+		borderPen.setWidth(borderWidth);
 		// used dashed border and more transparencyif node is not uninitialized
 		if (node->IsInitialized() == false)
 		{
@@ -726,7 +734,7 @@ void GraphRenderer::RenderAnnotationNode(Graph* graph, AnnotationNode* node, QPa
 	painter.setBrush(bgGradient);
 
 	QPen borderPen = QPen(borderColor);
-	borderPen.setWidth(borderWidth * mShared->GetScreenScaling());
+	borderPen.setWidth(borderWidth);
 
 	// used dashed border and more transparencyif node is not uninitialized
 	if (node->IsInitialized() == false)
@@ -1225,6 +1233,16 @@ QRect GraphRenderer::CalcNodeRect(Graph* graph, Node* node, int32* outMaxInputWi
 
 	QRect rect( (node->GetVisualPosX() * mShared->GetScreenScaling()), (node->GetVisualPosY() * mShared->GetScreenScaling()), requiredWidth, requiredHeight );
 
+	// DEBUG: Log final node rect for first few nodes
+	static int debugRectCount = 0;
+	if (debugRectCount < 5)
+	{
+		LogInfo("CalcNodeRect '%s': visualPos=(%d,%d), scaledPos=(%d,%d), size=(%d x %d), screenScale=%.1f",
+			node->GetName(), node->GetVisualPosX(), node->GetVisualPosY(),
+			rect.x(), rect.y(), rect.width(), rect.height(), mShared->GetScreenScaling());
+		debugRectCount++;
+	}
+
 	if (outMaxInputWidth != NULL)	*outMaxInputWidth = maxInputWidth;
 	if (outMaxOutputWidth != NULL)	*outMaxOutputWidth = maxOutputWidth;
 
@@ -1560,6 +1578,18 @@ int32 GraphRenderer::CalcRequiredNodeWidth(GraphShared* shared, Node* node, cons
 	// calculate the final width and make sure the node is at least 50 units in width
 	int32 requiredWidth = Core::Max<int32>(titleWidth, totalPortWidth);
 	requiredWidth = Core::Max<int32>(requiredWidth, (minNodeWidth * shared->GetScreenScaling()));
+
+	// DEBUG: Log node width calculation for first few nodes
+	static int debugWidthCount = 0;
+	if (debugWidthCount < 5)
+	{
+		LogInfo("CalcNodeWidth '%s': titleW=%d (textW=%d + iconPad=%d), portW=%d (inW=%d, outW=%d, info=%d, pad=%d), final=%d, screenScale=%.1f",
+			node->GetName(), titleWidth, headerFontMetrics.width(node->GetName()), (int)((shared->GetNodeHeaderHeight() + 4*2) * shared->GetScreenScaling()),
+			totalPortWidth, maxInputWidth, maxOutputWidth, infoWidth, (int)((2.0f * shared->GetPortTextDistance() + 2.0f * shared->GetPortTextNodeInfoDistance()) * shared->GetScreenScaling()),
+			requiredWidth, shared->GetScreenScaling());
+		debugWidthCount++;
+	}
+
 	return requiredWidth;
 }
 
@@ -1597,7 +1627,20 @@ int32 GraphRenderer::CalcRequiredNodeHeight(GraphShared* shared, Node* node)
 
 		// Note: added border radius so the last port does not leave a gap due to the round node corners (factor 3 was determined by experimentation)
 		const uint32 numPorts = Core::Max<uint32>(numVisibleInputPorts, numVisibleOutputPorts);
-		return (numPorts * ((shared->GetPortDiameter() + shared->GetPortDistance()) * shared->GetScreenScaling())) + (shared->GetNodeHeaderHeight() * shared->GetScreenScaling()) + shared->GetBorderRadius() / 3.0;
+		const int32 height = (numPorts * ((shared->GetPortDiameter() + shared->GetPortDistance()) * shared->GetScreenScaling())) + (shared->GetNodeHeaderHeight() * shared->GetScreenScaling()) + shared->GetBorderRadius() / 3.0;
+
+		// DEBUG: Log node height calculation for first few nodes
+		static int debugHeightCount = 0;
+		if (debugHeightCount < 5)
+		{
+			LogInfo("CalcNodeHeight '%s': numPorts=%u (in=%u, out=%u), portSize=%.0f, portDist=%.0f, headerH=%.0f, borderR=%.1f, screenScale=%.1f, height=%d",
+				node->GetName(), numPorts, numVisibleInputPorts, numVisibleOutputPorts,
+				shared->GetPortDiameter(), shared->GetPortDistance(), shared->GetNodeHeaderHeight(),
+				shared->GetBorderRadius(), shared->GetScreenScaling(), height);
+			debugHeightCount++;
+		}
+
+		return height;
 	}
 
 	// return static height for collapsed nodes

@@ -316,9 +316,13 @@ double ChannelMathNode::CalculateProduct(MultiChannelReader* reader)
 }
 
 // Average: (s1 + s2 + s3 + ...) / n
-double ChannelMathNode::CalculateAverage(MultiChannelReader* reader)				
-{ 
+double ChannelMathNode::CalculateAverage(MultiChannelReader* reader)
+{
 	const uint32 numChannels = reader->GetChannels()->GetNumChannels();
+
+	// guard against div by zero
+	if (numChannels == 0)
+		return 0.0;
 
 	double sum = 0;
 	for (uint32 c=0; c<numChannels; ++c)
@@ -328,7 +332,7 @@ double ChannelMathNode::CalculateAverage(MultiChannelReader* reader)
 	}
 
 	double average = sum / (double)numChannels;
-	return average;	
+	return average;
 }
 
 
@@ -337,7 +341,7 @@ double ChannelMathNode::CalculateMin(MultiChannelReader* reader)
 { 
 	const uint32 numChannels = reader->GetChannels()->GetNumChannels();
 
-	// guard agains div by zero
+	// guard against div by zero
 	if (numChannels == 0)
 		return 0;
 
@@ -367,57 +371,65 @@ double ChannelMathNode::CalculateMax(MultiChannelReader* reader)
 }
 
 // Harmonic Mean: result = n / (1/s1 + 1/s2 + 1/s3 + ...)
-double ChannelMathNode::CalculateHarmonicMean(MultiChannelReader* reader)				
-{ 
+double ChannelMathNode::CalculateHarmonicMean(MultiChannelReader* reader)
+{
 	const uint32 numChannels = reader->GetChannels()->GetNumChannels();
 
-	double result = 0;
+	// guard against div by zero
+	if (numChannels == 0)
+		return 0.0;
+
+	double reciprocalSum = 0.0;
 	for (uint32 c=0; c<numChannels; ++c)
 	{
 		const double sample = reader->GetReader(c)->PopOldestSample<double>();
 
-		// harmonic mean is 0 if one term is 0
-		if (sample == 0)
-			return 0;
+		// harmonic mean is 0 if any term is 0 or near-zero
+		if (Math::AbsD(sample) < Math::epsilon)
+			return 0.0;
 
-		const double reciprocal = 1.0 / sample;
-		result += reciprocal;
+		reciprocalSum += 1.0 / sample;
 	}
 
-	// NOTE: result can only be zero if numChannels == 0, and we catch that earlier
-	//  Update: can also be zero if sample == DBL_MAX? lets better check to be sure no div by zero happens
-
-	if (result == 0.0)
-		return 0;
+	// guard against near-zero sum (shouldn't happen mathematically, but safety first)
+	if (Math::AbsD(reciprocalSum) < Math::epsilon)
+		return 0.0;
 
 	// n / sum
-	result = (double)numChannels / result;
+	const double result = (double)numChannels / reciprocalSum;
 
-	return result;	
+	return result;
 }
 
 
 // Geometric Mean: n-th root of ( s1 * s2 * ...)
-double ChannelMathNode::CalculateGeometricMean(MultiChannelReader* reader)				
-{ 
+double ChannelMathNode::CalculateGeometricMean(MultiChannelReader* reader)
+{
 	const uint32 numChannels = reader->GetChannels()->GetNumChannels();
 
-	// guard agains div by zero
+	// guard against div by zero
 	if (numChannels == 0)
-		return 0;
+		return 0.0;
 
-	double result = CalculateProduct(reader);
+	// Calculate product while checking for negative values
+	// (geometric mean undefined for negative numbers)
+	double product = 1.0;
+	for (uint32 c=0; c<numChannels; ++c)
+	{
+		const double sample = reader->GetReader(c)->PopOldestSample<double>();
 
-	// cannot have negative value in geometric mean :) (roots, dude!)
-	if (result <= 0)
-		return 0;
+		// geometric mean is 0 if any value is zero or negative
+		if (sample <= 0.0)
+			return 0.0;
 
-	// n-th root
+		product *= sample;
+	}
+
+	// calculate n-th root
 	const double exponent = 1.0 / (double)numChannels;
-	result = Math::PowD(result, exponent);
+	const double result = Math::PowD(product, exponent);
 
-	return result;	
-
+	return result;
 }
 
 // Root Mean Square (quadratic mean): root of (mean of (sum of squares))
@@ -425,7 +437,7 @@ double ChannelMathNode::CalculateRootMeanSquare(MultiChannelReader* reader)
 { 
 	const uint32 numChannels = reader->GetChannels()->GetNumChannels();
 	
-	// guard agains div by zero
+	// guard against div by zero
 	if (numChannels == 0)
 		return 0;
 

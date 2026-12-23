@@ -34,8 +34,11 @@ using namespace Core;
 // constructor
 SpectrumAnalyzerSettings::SpectrumAnalyzerSettings()
 {
-	// 128 bins
-	SetFFTOrder(7);
+	// 512-point FFT (0.5 Hz resolution at 256 Hz sample rate)
+	SetFFTOrder(9);
+
+	// Hann window to reduce spectral leakage
+	mFFTSettings.mWindowFunction.SetType(WindowFunction::WINDOWFUNCTION_HANN);
 
 	// shift window by one sample at a time
 	SetNumWindowShiftSamples(8);
@@ -59,10 +62,9 @@ SpectrumAnalyzerSettings::~SpectrumAnalyzerSettings()
 // set the FFT order to use
 void SpectrumAnalyzerSettings::SetFFTOrder(uint32 fftOrder)
 {
-	// check if the order actually changed, if not skip directly
-	if (mFFTSettings.mFFTOrder == fftOrder)
-		return;
-
-	mFFTSettings.mFFTOrder		= fftOrder;
-	mFFTSettings.mNumFFTSamples  = Math::Pow(2, fftOrder);
+	// Always delegate, never skip when the order looks unchanged. The previous early-out
+	// also skipped the mNumFFTSamples update, so whenever the requested order happened to
+	// equal the FFTSettings default the sample count was left uninitialized and the whole
+	// spectrum pipeline ran on a garbage FFT size.
+	mFFTSettings.SetFFTOrder(fftOrder);
 }

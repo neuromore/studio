@@ -170,7 +170,7 @@ double Math1Node::CalculateRandomFloat(double input)			{ return Core::Math::Rand
 double Math1Node::CalculateRadToDeg(double input)				{ return Core::Math::RadiansToDegrees( input ); }
 double Math1Node::CalculateDegToRad(double input)				{ return Core::Math::DegreesToRadians( input ); }
 double Math1Node::CalculateSmoothStepCos(double input)			{ const double x=Core::Clamp<double>(input, 0.0, 1.0); return Core::CosineInterpolate<double>(0.0, 1.0, x); }
-double Math1Node::CalculateSmoothStepPoly(double input)			{ const double x=Core::Clamp<double>(input, 0.0, 1.0); return x*x*(3.0 - 2.0*input); }
+double Math1Node::CalculateSmoothStepPoly(double input)			{ const double x=Core::Clamp<double>(input, 0.0, 1.0); return x*x*(3.0 - 2.0*x); }
 double Math1Node::CalculateACos(double input)					{ return Core::Math::ACosD(input); }
 double Math1Node::CalculateASin(double input)					{ return Core::Math::ASinD(input); }
 double Math1Node::CalculateATan(double input)					{ return Core::Math::ATanD(input); }
@@ -257,7 +257,10 @@ void Math1Node::Processor::Update()
 		const double value = input->PopOldestSample<double>();
 		const double result = mSettings.mCalculateFunc(value);
 
-		// add result to output
-		output->AsType<double>()->AddSample(result);
+		// validate result and add to output
+		if (!Math::IsValidNumberD(result))
+			output->AsType<double>()->AddSample(0.0);
+		else
+			output->AsType<double>()->AddSample(result);
 	}
 }

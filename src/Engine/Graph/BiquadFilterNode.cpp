@@ -108,21 +108,38 @@ void BiquadFilterNode::Update(const Time& elapsed, const Time& delta)
 	// update channel processors
 	ProcessorNode::Update(elapsed, delta);
 
-	// check filter stability  (FIXME: this is a temporary solution)
+	// check filter stability using coefficient-based analysis
+	// For a biquad filter with denominator 1 + a1*z^-1 + a2*z^-2, stability requires:
+	// 1. |a2| < 1 (poles inside unit circle)
+	// 2. |a1| < 1 + a2 (triangle stability criterion)
 	bool isUnstable = false;
-	const uint32 numProcessors = mProcessors.Size();
-	for (uint32 i=0; i<numProcessors; ++i)
+	const double a1 = mSettings.mCoefficients.mPoles[1];
+	const double a2 = mSettings.mCoefficients.mPoles[0];
+
+	// coefficient-based stability check
+	if (Math::AbsD(a2) >= 1.0 || Math::AbsD(a1) >= 1.0 + a2)
 	{
-		Channel<double>* outputChannel = mProcessors[i]->GetOutput()->AsType<double>();
-		if ( outputChannel->GetNumSamples() > 0 )
+		SetError(ERROR_UNSTABLE_FILTER, "Filter coefficients produce unstable poles");
+		isUnstable = true;
+	}
+
+	// also check for numerical instability during operation (output divergence)
+	if (isUnstable == false)
+	{
+		const uint32 numProcessors = mProcessors.Size();
+		for (uint32 i = 0; i < numProcessors; ++i)
 		{
-			if ( Math::AbsD(outputChannel->GetLastSample()) > 10E6)
+			Channel<double>* outputChannel = mProcessors[i]->GetOutput()->AsType<double>();
+			if (outputChannel->GetNumSamples() > 0)
 			{
-				// output is very large -> we assume the filter has become unstable. This is of course not the correct way (because the input may be large, too), so we assume small inputs.
-				SetError(ERROR_UNSTABLE_FILTER, "Filter is unstable");
-				isUnstable = true;
-				break;
-			} 
+				const double lastSample = outputChannel->GetLastSample();
+				if (!Math::IsValidNumber(lastSample) || Math::AbsD(lastSample) > 1E12)
+				{
+					SetError(ERROR_UNSTABLE_FILTER, "Filter output has diverged");
+					isUnstable = true;
+					break;
+				}
+			}
 		}
 	}
 

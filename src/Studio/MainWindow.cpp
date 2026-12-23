@@ -199,6 +199,9 @@ void MainWindow::Init()
 #ifdef NEUROMORE_PLATFORM_OSX
     mMenuBar->setNativeMenuBar(false);
 #endif
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mMenuBar->setStyleSheet("QMenuBar::item { padding: 1px 4px; }");
+#endif
 	mMenuBar->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Fixed);
 
 	QHBoxLayout* menuLayout = new QHBoxLayout();
@@ -208,6 +211,13 @@ void MainWindow::Init()
 	menuLayout->addWidget(mMenuBar);
 	menuWidget->setLayout(menuLayout);
 
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	// Override global stylesheet min-height on menu bar widgets so they
+	// fit the menu bar naturally at any DPI, without clipping text.
+	const QString menuBarComboStyle = "QComboBox { min-height: 0; padding: 1px 4px; }";
+	const QString menuBarButtonStyle = "QPushButton { min-height: 0; padding: 1px 4px; }";
+#endif
+
 	// active BCI combo box
 	mActiveBciLabel = new QLabel("Active BCI: ");
 	menuLayout->addWidget(mActiveBciLabel);
@@ -215,6 +225,9 @@ void MainWindow::Init()
 	mActiveBciCombo = new QComboBox();
 	mActiveBciCombo->setMinimumWidth(120);
 	mActiveBciCombo->setObjectName("LayoutCombo");
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mActiveBciCombo->setStyleSheet(menuBarComboStyle);
+#endif
 	menuLayout->addWidget(mActiveBciCombo);
 
 	connect( mActiveBciCombo, &QComboBox::currentTextChanged, this, &MainWindow::OnBciSelectionChanged );
@@ -239,6 +252,9 @@ void MainWindow::Init()
 
 	mSelectSessionUserButton = new QPushButton("Select User"); // note: don't know the user yet, it wasn't set yet
 	mSelectSessionUserButton->setIcon( GetQtBaseManager()->FindIcon("Images/Icons/Users.png") );
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mSelectSessionUserButton->setStyleSheet(menuBarButtonStyle);
+#endif
 	menuLayout->addWidget(mSelectSessionUserButton);
 	connect (mSelectSessionUserButton, &QPushButton::clicked, this, &MainWindow::SelectSessionUser);
 
@@ -457,10 +473,8 @@ void MainWindow::Init()
 	QAction* visitHelpCenterAction = helpMenu->addAction( tr("Account"), this, &MainWindow::OnVisitAccount );
 	visitHelpCenterAction->setIcon( GetQtBaseManager()->FindIcon("Images/Icons/Internet.png") );
 
-#ifndef NEUROMORE_BRANDING_ANT
 	QAction* visitDocsAction = helpMenu->addAction( tr("Documentation"), this, &MainWindow::OnVisitDocumentation );
 	visitDocsAction->setIcon( GetQtBaseManager()->FindIcon("Images/Icons/Internet.png") );
-#endif
 
 	QAction* feedbackAction = helpMenu->addAction( tr("Support"), this, &MainWindow::OnVisitSupport );
 	feedbackAction->setIcon( GetQtBaseManager()->FindIcon("Images/Icons/Support.png") );
@@ -511,6 +525,9 @@ void MainWindow::OnPostAuthenticationInit()
 		menuLayout->addWidget(layoutLabel);
 
 		mLayoutComboBox = new LayoutComboBox();
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+		mLayoutComboBox->setStyleSheet("QComboBox { min-height: 0; padding: 1px 4px; }");
+#endif
 		menuLayout->addWidget(mLayoutComboBox);
 		GetLayoutManager()->SetComboBox(mLayoutComboBox);
 	}
@@ -598,20 +615,6 @@ void MainWindow::OnPostAuthenticationInit()
 	// auto use the first layout when calling the first time
 	LogDetailedInfo("Switching to first layout ...");
 	GetLayoutManager()->SwitchToLayoutByIndex( 0 );
-
-#ifdef NEUROMORE_BRANDING_ANT
-	const bool isAdminOrClinicAdmin = 
-		user->FindRule("ROLE_Admin") != NULL || 
-		user->FindRule("ROLE_ClinicAdmin")  != NULL;
-
-	// hide the Tools menu for non-admins
-	if (mToolsMenu && !isAdminOrClinicAdmin)
-		mToolsMenu->menuAction()->setVisible(false);
-
-	// hide the Settings menu for non admins
-	if (mSettingsAction && !isAdminOrClinicAdmin)
-		mSettingsAction->setVisible(false);
-#endif
 
 	// select user button
 	const bool allowSelectUser = (user->FindRule("STUDIO_SETTING_SelectUser") != NULL);
@@ -1218,19 +1221,10 @@ void MainWindow::OnActiveExperienceChanged(Experience* experience)
 {
 	const bool hasExperience = (experience != NULL);
 	const bool hasWriteableExperience = hasExperience && experience->GetCreud().Update();
-	const bool isAdminOrClinicAdmin =
-		GetUser() && (GetUser()->FindRule("ROLE_Admin") != NULL || GetUser()->FindRule("ROLE_ClinicAdmin") != NULL);
 
-#ifdef NEUROMORE_BRANDING_ANT
-	// show these only for admins/clinc-admins, even if the user has update rights
-	const bool isVisibleClose = hasExperience && isAdminOrClinicAdmin;
-	const bool isVisibleSave = hasWriteableExperience && isAdminOrClinicAdmin;
-	const bool isVisibleDesign = hasWriteableExperience && isAdminOrClinicAdmin;
-#else
 	const bool isVisibleClose = hasExperience;
 	const bool isVisibleSave = hasWriteableExperience;
 	const bool isVisibleDesign = hasWriteableExperience;
-#endif
 	
 	// actions that are only shown if a design is loaded (and writeable in some cases)
 	mCloseAction->setVisible(isVisibleClose);

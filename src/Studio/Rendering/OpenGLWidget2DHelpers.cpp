@@ -1064,10 +1064,13 @@ void OpenGLWidget2DHelpers::RenderSpectrumChart(OpenGLWidgetCallback* callback, 
 			const uint32 lastBinIndex = minBinIndex + i - 1;
 
 			// Assign the color based on the frequency range
-			Color barColor = barColorByFrequency(lastBinIndex);
+			Color barColor = barColorByFrequency(spectrum, lastBinIndex);
 
-			// Map bin index to X position (this will represent the height of the bar)
-			const double lastX = ClampedRemapRange(spectrum->GetBin(lastBinIndex), rangeMin, rangeMax, xStart, xEnd);
+			// Map the bin value to a bar LENGTH, not to an absolute x coordinate. Remapping
+			// into [xStart, xEnd] and then offsetting by xStart again gave every bar a
+			// constant xStart-wide floor - a zero bin drew a bar as wide as the left text
+			// margin - which flattened the whole spectrum into a rectangle.
+			const double barLength = ClampedRemapRange(spectrum->GetBin(lastBinIndex), rangeMin, rangeMax, 0.0, std::max(0.0, xEnd - xStart));
 
 			// Map bin value to Y position (this will represent the vertical placement)
 			const double lastY = ClampedRemapRange(lastBinIndex, minBinIndex, maxBinIndex, yStart, yEnd);
@@ -1079,7 +1082,7 @@ void OpenGLWidget2DHelpers::RenderSpectrumChart(OpenGLWidgetCallback* callback, 
 
 			if (drawFromRight) {
 				// Bottom-left
-				rect.mX1 = std::max(xStart, xEnd - lastX);
+				rect.mX1 = xEnd - barLength;
 				rect.mY1 = lastY;
 
 				// Bottom-right
@@ -1091,7 +1094,7 @@ void OpenGLWidget2DHelpers::RenderSpectrumChart(OpenGLWidgetCallback* callback, 
 				rect.mY3 = lastY + binWidth;
 
 				// Top-left
-				rect.mX4 = std::max(xStart, xEnd - lastX);
+				rect.mX4 = xEnd - barLength;
 				rect.mY4 = lastY + binWidth;
 			} else {
 				// Bottom-left
@@ -1099,11 +1102,11 @@ void OpenGLWidget2DHelpers::RenderSpectrumChart(OpenGLWidgetCallback* callback, 
 				rect.mY1 = lastY;
 
 				// Bottom-right
-				rect.mX2 = std::min(xStart + lastX, xEnd);
+				rect.mX2 = xStart + barLength;
 				rect.mY2 = lastY;
 
 				// Top-right
-				rect.mX3 = std::min(xStart + lastX, xEnd);
+				rect.mX3 = xStart + barLength;
 				rect.mY3 = lastY + binWidth;
 
 				// Top-left
@@ -1119,27 +1122,26 @@ void OpenGLWidget2DHelpers::RenderSpectrumChart(OpenGLWidgetCallback* callback, 
 	callback->RenderRects();
 }
 
-// color selector for bars rendering
-Core::Color OpenGLWidget2DHelpers::barColorByFrequency (uint32 binIndex)
+// color selector for bars rendering based on actual frequency (EEG band ranges)
+Core::Color OpenGLWidget2DHelpers::barColorByFrequency (Spectrum* spectrum, uint32 binIndex)
 {
-	// Assign the color based on the frequency range
-    Color barColor;
-    if (binIndex >= 0 && binIndex <= 3)
-        barColor = Color(1.0f, 0.0f, 0.0f);         // Red
-    else if (binIndex >= 3 && binIndex <= 8)
-        barColor = Color(1.0f, 0.65f, 0.0f);        // Orange
-    else if (binIndex >= 8 && binIndex <= 12)
-        barColor = Color(1.0f, 1.0f, 0.0f);         // Yellow
-    else if (binIndex >= 12 && binIndex <= 15)
-        barColor = Color(0.25f, 0.88f, 0.82f);      // Turquoise
-    else if (binIndex >= 15 && binIndex <= 23)
-        barColor = Color(0.6f, 0.8f, 1.0f);         // Blue
-    else if (binIndex >= 23 && binIndex <= 38)
-        barColor = Color(0.75f, 0.5f, 1.0f);        // Purple
-    else if (binIndex >= 38 && binIndex <= 60)
-        barColor = Color(1.0f, 0.75f, 0.8f);        // Pink
-    else
-        barColor = Color(0.75f, 0.75f, 0.75f);      // Default to light gray if out of range
+	// Calculate the actual frequency from the spectrum and bin index
+	const double freq = spectrum->CalcFrequency(binIndex);
+
+	// Assign the color based on standard EEG frequency band ranges
+	Color barColor;
+	if (freq < 4.0)
+		barColor = Color(1.0f, 0.0f, 0.0f);         // Delta (0.5-4 Hz) - Red
+	else if (freq < 8.0)
+		barColor = Color(1.0f, 0.65f, 0.0f);        // Theta (4-8 Hz) - Orange
+	else if (freq < 13.0)
+		barColor = Color(1.0f, 1.0f, 0.0f);         // Alpha (8-13 Hz) - Yellow
+	else if (freq < 15.0)
+		barColor = Color(0.25f, 0.88f, 0.82f);      // SMR (13-15 Hz) - Turquoise
+	else if (freq < 30.0)
+		barColor = Color(0.6f, 0.8f, 1.0f);         // Beta (15-30 Hz) - Blue
+	else
+		barColor = Color(0.75f, 0.5f, 1.0f);        // Gamma (30+ Hz) - Purple
 
 	return barColor;
 }

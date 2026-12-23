@@ -238,12 +238,10 @@ GraphTextPixmapCache::TextPixmap* GraphTextPixmapCache::CacheElement::FindPixmap
 void GraphTextPixmapCache::FillPixmap(QPainter* painter, QPixmap* pixmap, GraphShared* shared, const String& text, const QColor& textColor, const QFont& font, const QFontMetrics& fontMetrics)
 {
 	shared->GetTextOption().setAlignment( Qt::AlignCenter );
+	shared->GetTextOption().setWrapMode( QTextOption::NoWrap );
 
 	// specify the size of the pixmap based on the text
-    int width	= fontMetrics.width(text.AsChar());
-#ifndef NEUROMORE_PLATFORM_WINDOWS
-    width += 1;
-#endif
+    int width	= fontMetrics.width(text.AsChar()) + 2;
 	const int height= fontMetrics.height();
 	*pixmap = QPixmap(width, height);
 

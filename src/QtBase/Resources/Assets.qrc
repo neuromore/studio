@@ -12,7 +12,6 @@
         <file>Assets/Models/Head.obj</file>
         <file>Assets/Shaders/HeatmapFragmentShader.glsl</file>
         <file>Assets/Shaders/HeatmapVertexShader.glsl</file>
-        <file>Assets/Certificates/Equifax_Secure_Certificate_Authority.pem</file>
         <file>Assets/Textures/NeuronTexture.jpg</file>
     </qresource>
 </RCC>

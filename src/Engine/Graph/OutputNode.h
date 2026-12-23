@@ -44,7 +44,8 @@ class ENGINE_API OutputNode : public SPNode
 			ATTRIB_SIGNALRESOLUTION = 0,
 			ATTRIB_UPLOAD			= 1,
 			ATTRIB_OUTPUTNAME		= 2,
-			NUM_BASEATTRIBUTES		= 3
+			ATTRIB_CUSTOMNAME		= 3,
+			NUM_BASEATTRIBUTES		= 4
 		};
 
 		enum SignalResolution

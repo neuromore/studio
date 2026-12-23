@@ -95,6 +95,8 @@ class ENGINE_API EventManager
 		inline EVENT_CREATE_NOTIFY_FUNCTION_0( OnPreparedSession );
 		inline EVENT_CREATE_NOTIFY_FUNCTION_0( OnStartSession );
 		inline EVENT_CREATE_NOTIFY_FUNCTION_0( OnStopSession );
+		inline EVENT_CREATE_NOTIFY_FUNCTION_0( OnPauseSession );
+		inline EVENT_CREATE_NOTIFY_FUNCTION_0( OnContinueSession );
 		inline EVENT_CREATE_NOTIFY_FUNCTION_1( OnSessionUserChanged, const User&, user );
 
 		// Visualization Tier Control Events
@@ -122,7 +124,7 @@ class ENGINE_API EventManager
 		// Device Manager events
 		inline EVENT_CREATE_NOTIFY_FUNCTION_1( OnDeviceAdded,	Device*, device );
 		inline EVENT_CREATE_NOTIFY_FUNCTION_1( OnRemoveDevice,	Device*, device );
-		inline EVENT_CREATE_NOTIFY_FUNCTION_1( OnDeviceRemoved, Device*, device );	// POST event, device IS INVALID pointer
+		inline EVENT_CREATE_NOTIFY_FUNCTION_1( OnDeviceRemoved, uint32, deviceId );	// POST event, passes device ID (device already deleted)
 
 		// Misc events
 		inline EVENT_CREATE_NOTIFY_FUNCTION_1( OnActiveBciChanged,			BciDevice*,		device );

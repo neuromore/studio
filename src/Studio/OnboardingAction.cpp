@@ -136,25 +136,33 @@ void OnboardingAction::CreateButtons()
 	mCloseBtn->setIcon(GetQtBaseManager()->FindIcon("/Images/Icons/Close.png"));
 	mCloseBtn->setStyleSheet(QString("background: transparent;"
 		"border: 0px;"));
-	mCloseBtn->setIconSize(QSize(29, 29));
 
 	mPreviousBtn = new QToolButton(this);
 	mPreviousBtn->setIcon(GetQtBaseManager()->FindIcon("/Images/Icons/LeftArrowBlue.png"));
 	mPreviousBtn->setStyleSheet(QString("background: transparent;"
 		"border: 0px;"));
-	mPreviousBtn->setIconSize(QSize(29, 29));
 
 	mNextBtn = new QToolButton(this);
 	mNextBtn->setIcon(GetQtBaseManager()->FindIcon("/Images/Icons/RightArrowBlue.png"));
 	mNextBtn->setStyleSheet(QString("background: transparent;"
 		"border: 0px;"));
-	mNextBtn->setIconSize(QSize(29, 29));
 
 	mEndBtn = new QToolButton(this);
 	mEndBtn->setIcon(GetQtBaseManager()->FindIcon("/Images/Icons/EndTutorial.png"));
 	mEndBtn->setStyleSheet(QString("background: transparent;"
 		"border: 0px;"));
+
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mCloseBtn->setIconSize(QSize(19, 19));
+	mPreviousBtn->setIconSize(QSize(19, 19));
+	mNextBtn->setIconSize(QSize(19, 19));
+	mEndBtn->setIconSize(QSize(83, 23));
+#else
+	mCloseBtn->setIconSize(QSize(29, 29));
+	mPreviousBtn->setIconSize(QSize(29, 29));
+	mNextBtn->setIconSize(QSize(29, 29));
 	mEndBtn->setIconSize(QSize(124, 35));
+#endif
 	mEndBtn->setVisible(false);
 
 	auto appManager = GetManager();
@@ -357,7 +365,7 @@ void OnboardingAction::paintEvent(QPaintEvent*)
 	painter.fillPath(path, QColor("#E5E5E5"));
 
 	QFont titleFont;
-	titleFont.setPixelSize(35);
+	titleFont.setPixelSize(QtBaseManager::ScaledPixelSize(35));
 #if defined(__linux__)
 	titleFont.setStretch(85);
 #endif
@@ -372,7 +380,7 @@ void OnboardingAction::paintEvent(QPaintEvent*)
 
 	QTextDocument descriptionText;
 	QFont descriptionFont;
-	descriptionFont.setPixelSize(19);
+	descriptionFont.setPixelSize(QtBaseManager::ScaledPixelSize(19));
 #if defined(__linux__)
 	descriptionFont.setStretch(85);
 #endif
@@ -391,7 +399,7 @@ void OnboardingAction::paintEvent(QPaintEvent*)
 	descriptionText.documentLayout()->draw(&painter, ctx);
 
 	QFont instructionTitleFont;
-	instructionTitleFont.setPixelSize(30);
+	instructionTitleFont.setPixelSize(QtBaseManager::ScaledPixelSize(30));
 #if defined(__linux__)
 	instructionTitleFont.setStretch(85);
 #endif
@@ -408,7 +416,7 @@ void OnboardingAction::paintEvent(QPaintEvent*)
 
 	QTextDocument instructionsText;
 	QFont instructionFont;
-	instructionFont.setPixelSize(19);
+	instructionFont.setPixelSize(QtBaseManager::ScaledPixelSize(19));
 #if defined(__linux__)
 	instructionFont.setStretch(85);
 #endif

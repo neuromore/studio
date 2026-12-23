@@ -64,7 +64,8 @@ AppManager::AppManager(int argc, char* argv[])
 	mOpenGLManager	= NULL;
 	gAppManager		= this;
 
-	// enable high-dpi support
+	// enable high-dpi support for all platforms
+	// Note: Use point sizes (pt) instead of pixel sizes (px) in stylesheets for proper scaling
 	QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
 
     // create a single or normal (multiple) instance(s) application
@@ -92,6 +93,14 @@ AppManager::AppManager(int argc, char* argv[])
 	// show splash screen
 	LogDetailedInfo("Initializing splash screen ...");
 	QPixmap pixmap(Branding::SplashImageName);
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	// Scale down the splash image to compensate for Qt's DPI scaling on Windows
+	double dpiScale = qApp->devicePixelRatio();
+	if (dpiScale > 1.0) {
+		QSize scaledSize = pixmap.size() / dpiScale;
+		pixmap = pixmap.scaled(scaledSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+	}
+#endif
 	mSplashScreen = new QSplashScreen(pixmap);
 
 	// force taskbar entry for splashscreen on windows (otherwise it can get stuck in a state where the user cannot reach it anymore.. happened multiple times)
@@ -105,7 +114,7 @@ AppManager::AppManager(int argc, char* argv[])
 
 	// set font and text
 	QFont splashFont;
-	splashFont.setPixelSize(12);
+	splashFont.setPixelSize(QtBaseManager::ScaledPixelSize(12));
 	mSplashScreen->setFont(splashFont);
 	SetSplashScreenMessage("Starting ...");
 

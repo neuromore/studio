@@ -59,8 +59,8 @@ bool TourManager::InitOnboardingActions()
 
 	OnboardingAction* welcomeAction = new OnboardingAction(mainWindow);
 	welcomeAction->setTitle("Welcome to neuromore Studio");
-	welcomeAction->setDescription("your all-in-one platform to create any kind of bio-sensor application - "
-		"from state-of-the art bio-feedback experiences over stress and health monitoring to diagnosis tools based on biodata.<br/>");
+	welcomeAction->setDescription("your all-in-one platform to create any kind of biosensor application - "
+		"from biofeedback experiences to research tools and your own products built on biodata.<br/>");
 	welcomeAction->setTitlePosition(QRect(38, 35, 545, 47));
 	welcomeAction->setDescriptionPosition(QRect(38, 120, 680, 121));
 	welcomeAction->getWindowPosition = [](QDockWidget*, int titleBarHeight, OnboardingAction*)

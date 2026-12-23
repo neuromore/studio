@@ -49,7 +49,7 @@ StopwatchWidget::StopwatchWidget(int32 iconSize, QWidget* parent) : QWidget(pare
 	// add the time label
 	mTimeLabel = new QLabel();
 	QFont timeFont = mTimeLabel->font();
-	timeFont.setPixelSize(24);
+	timeFont.setPixelSize(QtBaseManager::ScaledPixelSize(24));
 	mTimeLabel->setFont(timeFont);
 	mTimeLabel->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );
 	mainLayout->addWidget( mTimeLabel, 0, Qt::AlignCenter );

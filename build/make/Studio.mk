@@ -2,7 +2,11 @@
 include ../../deps/build/make/platforms/detect-host.mk
 
 NAME       = Studio
-TARGET     = $(BINDIR)/$(NAME)$(SUFFIX)$(EXTBIN)
+OUTNAME    = $(NAME)
+# OUTNAME controls the output binary name (e.g. NMStudio.exe).
+# Each branding overrides OUTNAME = $(APPSHORTNAME).
+# NAME stays "Studio" for source paths, obj dirs, and intermediate libs.
+TARGET     = $(BINDIR)/$(OUTNAME)$(SUFFIX)$(EXTBIN)
 INCDIR     = ../../deps/include
 SRCDIR     = ../../src/$(NAME)
 SRCDIRPRIV = ../../priv/src/$(NAME)
@@ -10,13 +14,22 @@ INCDIRQT   = $(SRCDIR)
 MOCDIR     = $(SRCDIR)/.moc
 RCCDIR     = $(SRCDIR)/.rcc
 UICDIR     = $(SRCDIR)/.uic
-OBJDIR    := $(OBJDIR)/$(NAME)
+
+# Initialize BRANDING early (before it's used in OBJDIR and LINKLIBS)
+# Full branding configuration happens later in the BRANDINGS section
+BRANDING_EXPLICIT := $(BRANDING)
+ifeq ($(BRANDING),)
+BRANDING = neuromore
+endif
+
+OBJDIR    := $(OBJDIR)/$(NAME)-$(BRANDING)
 QTMOC     := "../../deps/build/make/$(QTMOC)" --no-notes
 QTRCC     := "../../deps/build/make/$(QTRCC)"
 QTUIC     := "../../deps/build/make/$(QTUIC)"
 BINDIRDEP  = ../../deps/build/make/$(BINDIR)
 LIBDIRDEP  = ../../deps/build/make/$(LIBDIR)
 LIBDIRPRE  = ../../deps/prebuilt/$(TARGET_OS)/$(TARGET_ARCH)
+
 DEFINES   := $(DEFINES) \
              -DCHROMIUM_ZLIB_NO_CHROMECONF \
              -DQT_STATIC \
@@ -65,8 +78,8 @@ LINKPATH  := $(LINKPATH) \
              -L$(LIBDIRDEP) \
              -L$(LIBDIRPRE)
 LINKLIBS  := $(LINKLIBS) \
-             $(LIBDIR)/Engine$(SUFFIX)$(EXTLIB) \
-             $(LIBDIR)/QtBase$(SUFFIX)$(EXTLIB) \
+             $(LIBDIR)/Engine-$(BRANDING)$(SUFFIX)$(EXTLIB) \
+             $(LIBDIR)/QtBase-$(BRANDING)$(SUFFIX)$(EXTLIB) \
              $(LIBDIRDEP)/stk$(SUFFIX)$(EXTLIB) \
              $(LIBDIRDEP)/singleapplication$(SUFFIX)$(EXTLIB) \
              $(LIBDIRDEP)/qt-bluetooth$(SUFFIX)$(EXTLIB) \
@@ -376,14 +389,12 @@ VERSIONMACROPATCH = NEUROMORE_STUDIO_VERSION_PATCH
 
 ################################################################################################
 # BRANDINGS
-
-ifeq ($(BRANDING),)
-BRANDING = neuromore
-endif
+# Note: BRANDING and BRANDING_EXPLICIT are initialized earlier (before LINKLIBS)
 
 ifeq ($(BRANDING),neuromore)
 APPNAME      = neuromore Studio
 APPSHORTNAME = NMStudio
+OUTNAME      = $(APPSHORTNAME)
 APPID        = com.neuromore.studio
 APPCOMPANY   = neuromore co
 APPICON      = $(SRCDIR)/Resources/AppIcon-$(BRANDING)
@@ -431,7 +442,7 @@ endif
 ################################################################################################
 # WINDOWS
 ifeq ($(TARGET_OS),win)
-OUTDIST   := $(DISTDIR)/$(NAME)-$(TARGET_ARCH)/$(NAME)$(EXTBIN)
+OUTDIST   := $(DISTDIR)/$(NAME)-$(TARGET_ARCH)/$(OUTNAME)$(EXTBIN)
 QTMOC     := $(QTMOC) -DQ_OS_WIN
 DEFINES   := $(DEFINES) \
              -D_CRT_SECURE_NO_WARNINGS \
@@ -487,11 +498,11 @@ LINKLIBS  := $(LINKLIBS) \
 ifeq ($(MODE),debug)
 LINKFLAGS := $(LINKFLAGS) \
              -Xlinker /SUBSYSTEM:CONSOLE",10.00" \
-             -Xlinker /PDBALTPATH:$(NAME)$(SUFFIX)$(EXTPDB)
+             -Xlinker /PDBALTPATH:$(OUTNAME)$(SUFFIX)$(EXTPDB)
 else
 LINKFLAGS := $(LINKFLAGS) \
              -Xlinker /SUBSYSTEM:WINDOWS",10.00" \
-             -Xlinker /PDBALTPATH:$(NAME)$(SUFFIX)$(EXTPDB)
+             -Xlinker /PDBALTPATH:$(OUTNAME)$(SUFFIX)$(EXTPDB)
 endif
 ifeq ($(TARGET_ARCH),x86)
 DEFINES   := $(DEFINES)
@@ -510,7 +521,7 @@ endif
 ################################################################################################
 # OSX
 ifeq ($(TARGET_OS),osx)
-OUTDIST   := $(DISTDIR)/$(NAME).app/Contents/MacOS/$(NAME)$(EXTBIN)
+OUTDIST   := $(DISTDIR)/$(NAME).app/Contents/MacOS/$(OUTNAME)$(EXTBIN)
 QTMOC     := $(QTMOC) -DQ_OS_MAC
 DEFINES   := $(DEFINES) \
              -DNEUROMORE_PLATFORM_OSX \
@@ -564,7 +575,7 @@ endif
 ################################################################################################
 # LINUX
 ifeq ($(TARGET_OS),linux)
-OUTDIST   := $(DISTDIR)/$(NAME)-$(TARGET_ARCH)/usr/bin/$(NAME)$(EXTBIN)
+OUTDIST   := $(DISTDIR)/$(NAME)-$(TARGET_ARCH)/usr/bin/$(OUTNAME)$(EXTBIN)
 QTMOC     := $(QTMOC) -DQ_OS_LINUX
 DEFINES   := $(DEFINES) \
              -DNEUROMORE_PLATFORM_LINUX \
@@ -679,6 +690,7 @@ endif
 
 pch:
 	@echo [PCH] $(OBJDIR)/$(PCH).pch
+	@$(call mkdir,$(OBJDIR))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(PCHFLAGS) -c $(SRCDIR)/$(PCH).h -o $(OBJDIR)/$(PCH).pch
 
 ################################################################################################
@@ -747,14 +759,17 @@ OBJS := $(patsubst %,$(OBJDIR)/%,$(OBJS))
 
 $(OBJDIR)/%.o:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.o=$(SRCDIR)%.cpp) -o $@
 
 $(OBJDIR)/%.oc:
 	@echo [CC]  $@
+	@$(call mkdir,$(dir $@))
 	$(CC) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.oc=$(SRCDIR)%.c) -o $@
 
 $(OBJDIR)/%.omm:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.omm=$(SRCDIR)%.mm) -o $@
 
 ################################################################################################
@@ -764,14 +779,17 @@ OBJSPRIV := $(patsubst %,$(OBJDIR)/%,$(OBJSPRIV))
 
 $(OBJDIR)/%.op:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.op=$(SRCDIRPRIV)%.cpp) -o $@
 
 $(OBJDIR)/%.ocp:
 	@echo [CC]  $@
+	@$(call mkdir,$(dir $@))
 	$(CC) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.ocp=$(SRCDIRPRIV)%.c) -o $@
 
 $(OBJDIR)/%.ommp:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.ommp=$(SRCDIRPRIV)%.mm) -o $@
 
 ################################################################################################
@@ -781,6 +799,7 @@ RESO := $(patsubst %,$(OBJDIR)/%,$(RESO))
 
 $(OBJDIR)/%.res:
 	@echo [RC]  $@
+	@$(call mkdir,$(dir $@))
 	$(RC) $(RCFLAGS) $(DEFINES) $(INCLUDES) -FO$@ $(@:$(OBJDIR)/%.res=$(SRCDIR)/%.rc)
 
 ################################################################################################
@@ -798,16 +817,19 @@ $(OBLS) : $(PRES)
 $(RESO) : $(PRES)
 
 build: pch $(PRES) $(OBLS) $(RESO)
-	@echo [AR]  $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTLIB)
-	$(AR) $(ARFLAGS) $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTLIB) $(OBLS)
+	@echo [AR]  $(LIBDIR)/$(NAME)-$(BRANDING)$(SUFFIX)$(EXTLIB)
+	@$(call mkdir,$(LIBDIR))
+	$(AR) $(ARFLAGS) $(LIBDIR)/$(NAME)-$(BRANDING)$(SUFFIX)$(EXTLIB) $(OBLS)
 	@echo [LNK] $(TARGET)
-	$(LINK) $(LINKFLAGS) $(LINKPATH) $(RESO) $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTLIB) $(LINKLIBS) -o $(TARGET)
+	@$(call mkdir,$(BINDIR))
+	$(LINK) $(LINKFLAGS) $(LINKPATH) $(RESO) $(LIBDIR)/$(NAME)-$(BRANDING)$(SUFFIX)$(EXTLIB) $(LINKLIBS) -o $(TARGET)
 	@echo [CPY] Prebuilt Libraries
 	@-$(call copyfiles,$(LIBDIRPRE)/*$(EXTDLL),$(BINDIR))
 	@echo [CPY] Built Libraries
 	@-$(call copyfiles,$(BINDIRDEP)/*$(EXTDLL),$(BINDIR))
 
 clean:
+	@echo [CLN] $(NAME)
 	-$(call deletefiles,$(MOCDIR),*.cpp)
 	-$(call deletefiles,$(MOCDIR),*.moc)
 	-$(call deletefiles,$(MOCDIR),*.mocmm)
@@ -824,10 +846,18 @@ clean:
 	-$(call deletefiles,$(OBJDIR),*.omoc)
 	-$(call deletefiles,$(OBJDIR),*.orcc)
 	-$(call deletefiles,$(OBJDIR),*.res)
-	-$(call deletefiles,$(LIBDIR),$(NAME)$(SUFFIX)$(EXTLIB))
-	-$(call deletefiles,$(BINDIR),$(NAME)$(SUFFIX)$(EXTLIB))
-	-$(call deletefiles,$(BINDIR),$(NAME)$(SUFFIX)$(EXTBIN))
-	-$(call deletefiles,$(BINDIR),$(NAME)$(SUFFIX)$(EXTPDB))
+	-$(call deletefiles,$(LIBDIR),$(NAME)-$(BRANDING)$(SUFFIX)$(EXTLIB))
+ifeq ($(BRANDING_EXPLICIT),)
+	@echo [CLN] All brandings
+	-$(call deletefiles,$(BINDIR),NMStudio$(SUFFIX)$(EXTLIB))
+	-$(call deletefiles,$(BINDIR),NMStudio$(SUFFIX)$(EXTBIN))
+	-$(call deletefiles,$(BINDIR),NMStudio$(SUFFIX)$(EXTPDB))
+else
+	@echo [CLN] $(BRANDING) branding only
+	-$(call deletefiles,$(BINDIR),$(OUTNAME)$(SUFFIX)$(EXTLIB))
+	-$(call deletefiles,$(BINDIR),$(OUTNAME)$(SUFFIX)$(EXTBIN))
+	-$(call deletefiles,$(BINDIR),$(OUTNAME)$(SUFFIX)$(EXTPDB))
+endif
 	-$(call deletefiles,$(BINDIR),*.$(EXTDLL))
 	
 ################################################################################################

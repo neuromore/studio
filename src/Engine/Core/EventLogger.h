@@ -85,6 +85,16 @@ class ENGINE_API EventLogger : public Core::EventHandler
 			LogDebug("Event: OnStopSession()");
 		}
 
+		virtual void OnPauseSession() override final
+		{
+			LogDebug("Event: OnPauseSession()");
+		}
+
+		virtual void OnContinueSession() override final
+		{
+			LogDebug("Event: OnContinueSession()");
+		}
+
 		virtual void OnSwitchStage( uint32 index ) override final
 		{
 			LogDebug("Event: OnSwitchStage( index='%i' )", index);
@@ -137,10 +147,9 @@ class ENGINE_API EventLogger : public Core::EventHandler
 			LogDebug("Event: OnRemoveDevice( device='%s' ) ", (device != NULL ? device->GetHardwareName() : "NULL"));
 		}							
 					
-		virtual void OnDeviceRemoved(Device* device) override final
+		virtual void OnDeviceRemoved(uint32 deviceId) override final
 		{
-			// Note: device is always invalid pointer due to the nature of this event
-			LogDebug("Event: OnDeviceRemoved( device='%x' ) ", device);
+			LogDebug("Event: OnDeviceRemoved( deviceId=%u ) ", deviceId);
 		}				
 
 		virtual void OnActiveBciChanged(BciDevice* device) override final

@@ -173,7 +173,7 @@ class MainWindow : public MainWindowBase, public Core::EventHandler
 		// EVENTS ----------------------------------------------
 		void OnActiveBciChanged(BciDevice* device) override	final			{ ReselectBciDeviceCombo(); }
 		void OnDeviceAdded(Device* device) override	final					{ ReInitBciDeviceCombo(); }
-		void OnDeviceRemoved(Device* device) override final					{ ReInitBciDeviceCombo(); }
+		void OnDeviceRemoved(uint32 deviceId) override final					{ ReInitBciDeviceCombo(); }
 		void OnSessionUserChanged(const User& user) override final;
 		void OnPrepareSession() override final;
 		void OnStartSession() override final;

@@ -129,7 +129,24 @@ class FeedbacksData
 		double GetFeedbackValue(uint32 index)						{ double result = 0.0; mLock.Lock(); const uint32 numFeedbacks = mData.Size(); if(index < numFeedbacks) result = mData[index].mValue; mLock.Unlock(); return result; }
 		double GetFeedbackMinValue(uint32 index)					{ double result = 0.0; mLock.Lock(); const uint32 numFeedbacks = mData.Size(); if(index < numFeedbacks) result = mData[index].mMinValue; mLock.Unlock(); return result; }
 		double GetFeedbackMaxValue(uint32 index)					{ double result = 0.0; mLock.Lock(); const uint32 numFeedbacks = mData.Size(); if(index < numFeedbacks) result = mData[index].mMaxValue; mLock.Unlock(); return result; }
-		const char* GetFeedbackName(uint32 index)					{ const char* result = NULL; mLock.Lock(); const uint32 numFeedbacks = mData.Size(); if(index < numFeedbacks) result = mData[index].mName.AsChar(); mLock.Unlock(); return result; }
+		const char* GetFeedbackName(uint32 index)
+		{
+			thread_local char buffer[256];
+			buffer[0] = '\0';
+			mLock.Lock();
+			const uint32 numFeedbacks = mData.Size();
+			if (index < numFeedbacks)
+			{
+				const char* name = mData[index].mName.AsChar();
+				if (name != NULL)
+				{
+					strncpy(buffer, name, sizeof(buffer) - 1);
+					buffer[sizeof(buffer) - 1] = '\0';
+				}
+			}
+			mLock.Unlock();
+			return buffer;
+		}
 
 	private:
 		Mutex						mLock;

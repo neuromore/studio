@@ -157,6 +157,13 @@ QPushButton#ImageButton:disabled
 	color: 									rgb(100,99,99);
 }
 
+/* checkable image buttons (e.g. the 'show archived' toggle) need a visible on-state */
+QPushButton#ImageButton:checked
+{
+	background-color: 						rgb(87,87,86);
+	border-radius:							3px;
+}
+
 
 /*---------------------------------------------------------------------------------------------------------------------*/
 /* Label																											   */
@@ -330,7 +337,7 @@ QWidget#WindowHeaderWidget
 
 QLabel#WindowTitle
 {
-	font:	 								13px;
+	font:									13px;
 	font-weight:							bold;
 	color: 									rgb(0,159,227);
 	background: 							transparent;
@@ -858,6 +865,8 @@ QTreeView::branch:closed:has-children:has-siblings
 {
 	border-image:							none;
 	image:									url(:/Images/Icons/TreeWidget/ArrowRight.png);
+	width:									14px;
+	height:									14px;
 }
 
 QTreeView::branch:open:has-children:!has-siblings,
@@ -865,6 +874,8 @@ QTreeView::branch:open:has-children:has-siblings
 {
 	border-image:							none;
 	image:									url(:/Images/Icons/TreeWidget/ArrowDown.png);
+	width:									14px;
+	height:									14px;
 }
 
 QTreeView::item:has-children

@@ -128,7 +128,9 @@ void BciDeviceWidget::Init()
 			// value label
 			QLabel* val = new QLabel();
 			val->setFixedSize(valsize);
-			val->setText(QString().sprintf("%5.1f", mBciDevice->GetImpedance(i)));
+			// start blank rather than printing the impedance the device has not measured
+			// yet; UpdateInterface() fills this in as soon as there is a real reading
+			val->setText("");
 			val->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 			val->setAlignment(Qt::AlignCenter);
 
@@ -158,7 +160,7 @@ void BciDeviceWidget::Init()
 			// value label
 			QLabel* val = new QLabel();
 			val->setFixedSize(valsize);
-			val->setText(QString().sprintf("%5.1f", 0.0));
+			val->setText(QString::asprintf("%5.1f", 0.0));
 			val->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 			val->setAlignment(Qt::AlignCenter);
 			val->setStyleSheet("background-color: black;");
@@ -172,7 +174,11 @@ void BciDeviceWidget::Init()
 
 	// electrode widget container
 	mEEGElectrodeWidgetContainer = new QWidget(this);
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mEEGElectrodeWidgetContainer->setMinimumSize(170, 170);
+#else
 	mEEGElectrodeWidgetContainer->setMinimumSize(256, 256);
+#endif
 	mEEGElectrodeWidgetContainer->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
 
 	// electrode widget
@@ -180,7 +186,11 @@ void BciDeviceWidget::Init()
 
 	// set minimuim size and expanding
 	mEEGElectrodeWidget->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mEEGElectrodeWidget->setFixedSize(170,170);
+#else
 	mEEGElectrodeWidget->setFixedSize(256,256);
+#endif
 
 	primaryLayout ->addWidget(mEEGElectrodeWidgetContainer);
 
@@ -218,7 +228,10 @@ void BciDeviceWidget::UpdateInterface()
 			(uint32)mImpedanceGrid->rowCount()-4U, 
 			std::min(8U, mBciDevice->GetNumNeuroSensors()));
 		const uint32 numUsedSensors = classifier ? classifier->GetNumUsedSensors() : 0U;
-		double max = DBL_MIN;
+		const bool hasImpedance = mBciDevice->HasImpedanceMeasurement();
+		// DBL_MIN is the smallest positive double, not the most negative one, so it never
+		// gets replaced by a legitimate 0.0 reading. -DBL_MAX is below every real value.
+		double max = -DBL_MAX;
 		double avg = 0.0;
 		double min = DBL_MAX;
 		uint32 cnt = 0;
@@ -229,17 +242,38 @@ void BciDeviceWidget::UpdateInterface()
 			Color color = sensor->GetContactQualityColor();
 			const bool isused = classifier && classifier->IsSensorUsed(sensor);
 
-			// value label in grid
-			QLabel* item = (QLabel*)mImpedanceGrid->itemAtPosition(i + 1, 1)->widget();
+			// A measured 0.0 is a real reading and means a perfect contact, so it is shown
+			// and counted like any other value. A channel that is not streaming has nothing
+			// to report and is left blank.
+			//
+			// GetNumSamples alone is not enough here either: it only catches a channel that
+			// never streamed, so one that died mid-session kept showing 0.0 and dragged the
+			// min and average down with it. IsActive goes false after two silent seconds.
+			//
+			// The grid is shown whenever the device reports contact quality, which Emotiv,
+			// Muse and NeuroSky do without measuring impedance at all - for them
+			// GetImpedance() is the BciDevice default of a constant 0.0, so streaming
+			// channels alone would fill every cell with a fabricated perfect reading. The
+			// colours below still come from the device's own contact quality; only the kOhm
+			// values have to be withheld.
+			const Channel<double>* channel = sensor->GetChannel();
+			const bool hasReading = hasImpedance && channel != NULL && channel->GetNumSamples() > 0 && channel->IsActive();
 
-			if (impedance >= 0.1)
-				item->setText(QString().sprintf("%5.1f", impedance));
-			else
-				item->setText("");
+			// value label in grid
+			QLayoutItem* layoutItem = mImpedanceGrid->itemAtPosition(i + 1, 1);
+			QLabel* item = layoutItem != NULL ? qobject_cast<QLabel*>(layoutItem->widget()) : NULL;
+
+			if (item != NULL)
+			{
+				if (hasReading)
+					item->setText(QString::asprintf("%5.1f", impedance));
+				else
+					item->setText("");
+			}
 
 			if (numUsedSensors == 0 || isused)
 			{
-				if (impedance > 0.1)
+				if (hasReading)
 				{
 					max = impedance > max ? impedance : max;
 					min = impedance < min ? impedance : min;
@@ -250,23 +284,39 @@ void BciDeviceWidget::UpdateInterface()
 			else
 				color *= 0.4; // same factor as in EEGElectrodesWidget.cpp
 
-			item->setStyleSheet(QString("color: black; background-color: %1;").arg(
-				color.ToHexString().AsChar()));
+			if (item != NULL)
+				item->setStyleSheet(QString("color: black; background-color: %1;").arg(
+					color.ToHexString().AsChar()));
 		}
 
 		if (cnt) avg /= cnt;
 
-		QLabel* lblmin = (QLabel*)mImpedanceGrid->itemAtPosition(numSensors + 1, 1)->widget();
-		if (min >= 0.1 && min < DBL_MAX) lblmin->setText(QString().sprintf("%5.1f", min));
-		else lblmin->setText("");
+		// cnt is the number of channels that actually contributed a reading. Testing that
+		// rather than the magnitude keeps a legitimate 0.0 min or average on screen, which
+		// is what a set of perfect contacts produces.
+		QLayoutItem* minLayoutItem = mImpedanceGrid->itemAtPosition(numSensors + 1, 1);
+		QLabel* lblmin = minLayoutItem != NULL ? qobject_cast<QLabel*>(minLayoutItem->widget()) : NULL;
+		if (lblmin != NULL)
+		{
+			if (cnt > 0 && min < DBL_MAX) lblmin->setText(QString::asprintf("%5.1f", min));
+			else lblmin->setText("");
+		}
 
-		QLabel* lblavg = (QLabel*)mImpedanceGrid->itemAtPosition(numSensors + 2, 1)->widget();
-		if (avg >= 0.1) lblavg->setText(QString().sprintf("%5.1f", avg));
-		else lblavg->setText("");
+		QLayoutItem* avgLayoutItem = mImpedanceGrid->itemAtPosition(numSensors + 2, 1);
+		QLabel* lblavg = avgLayoutItem != NULL ? qobject_cast<QLabel*>(avgLayoutItem->widget()) : NULL;
+		if (lblavg != NULL)
+		{
+			if (cnt > 0) lblavg->setText(QString::asprintf("%5.1f", avg));
+			else lblavg->setText("");
+		}
 
-		QLabel* lblmax = (QLabel*)mImpedanceGrid->itemAtPosition(numSensors + 3, 1)->widget();
-		if (max >= 0.1) lblmax->setText(QString().sprintf("%5.1f", max));
-		else lblmax->setText("");
+		QLayoutItem* maxLayoutItem = mImpedanceGrid->itemAtPosition(numSensors + 3, 1);
+		QLabel* lblmax = maxLayoutItem != NULL ? qobject_cast<QLabel*>(maxLayoutItem->widget()) : NULL;
+		if (lblmax != NULL)
+		{
+			if (cnt > 0) lblmax->setText(QString::asprintf("%5.1f", max));
+			else lblmax->setText("");
+		}
 	}
 }
 
@@ -374,7 +424,8 @@ void BciDeviceWidget::UpdateSensorItems(QTreeWidgetItem* parent)
 		if (i == 0)	// one index before all other non-eeg sensors
 		{
 			const uint32 numNeuroSensors = mBciDevice->GetNumNeuroSensors();
-			Sensor::EContactQuality worstQuality = Sensor::CONTACTQUALITY_GOOD;
+			// seed with the best level so an all-excellent set is not capped at "Good"
+			Sensor::EContactQuality worstQuality = Sensor::CONTACTQUALITY_EXCELLENT;
 			for (uint32 s = 0; s < numNeuroSensors; s++)
 				worstQuality = Min<Sensor::EContactQuality>(worstQuality, mBciDevice->GetNeuroSensor(s)->GetContactQuality());
 			mTempString.Format("%s", sensor->GetContactQualityDescription(worstQuality));

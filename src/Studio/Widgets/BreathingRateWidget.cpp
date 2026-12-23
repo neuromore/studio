@@ -57,7 +57,7 @@ BreathingRateWidget::BreathingRateWidget(QWidget* parent) : QWidget(parent)
 	mBreathingRateLabel = new QLabel();
 	mBreathingRateLabel->setStyleSheet("QLabel { color : white; }");
 	QFont heartRateFont = mBreathingRateLabel->font();
-	heartRateFont.setPixelSize(30);
+	heartRateFont.setPixelSize(QtBaseManager::ScaledPixelSize(30));
 	mBreathingRateLabel->setFont(heartRateFont);
 	vLayout->addWidget( mBreathingRateLabel, 0, Qt::AlignCenter );
 

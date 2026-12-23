@@ -51,7 +51,11 @@ DockHeader::DockHeader(QDockWidget* dockWidget) : QWidget()
 	setLayout( mainLayout );
 
 	QHBoxLayout* layout = new QHBoxLayout();
+#ifdef NEUROMORE_PLATFORM_WINDOWS
 	layout->setMargin( 3 );
+#else
+	layout->setMargin( 3 );
+#endif
 	layout->setSpacing( 0 );
 	layout->setSizeConstraint( QLayout::SetNoConstraint );
 	innerWidget->setLayout( layout );
@@ -68,6 +72,12 @@ DockHeader::DockHeader(QDockWidget* dockWidget) : QWidget()
     mTitleLabel->setObjectName("WindowTitle");
     mTitleLabel->setText( mDockWidget->windowTitle() );
     mTitleLabel->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Minimum );
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+    // Override stylesheet font size on Windows to compensate for Qt DPI scaling
+    // Note: stylesheet "font: 13px" overrides C++ setPixelSize(), so we must
+    // use setStyleSheet() to actually reduce it
+    mTitleLabel->setStyleSheet("font: 9px; font-weight: bold;");
+#endif
     layout->addWidget( mTitleLabel );
 
     // spacer widget
@@ -81,12 +91,20 @@ DockHeader::DockHeader(QDockWidget* dockWidget) : QWidget()
 	//spacerWidget->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
 	layout->addWidget( spacerWidget );
 
+	// button size for dock header icons
+	// Smaller on Windows to compensate for Qt DPI scaling
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	const int buttonWidth = 12;
+#else
+	const int buttonWidth = 22;
+#endif
+
 	// add the minimize button
 	mMinimizeButton = new QPushButton();
 	mMinimizeButton->setObjectName("WindowMinimizeIcon");
 	mMinimizeButton->setToolTip( "Minimize" );
 	mMinimizeButton->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );
-	mMinimizeButton->setMaximumWidth(22);
+	mMinimizeButton->setMaximumWidth(buttonWidth);
 	connect(mMinimizeButton, SIGNAL(clicked()), this, SLOT(OnMaximizeButton()));
 	layout->addWidget( mMinimizeButton );
 
@@ -95,7 +113,7 @@ DockHeader::DockHeader(QDockWidget* dockWidget) : QWidget()
 	mMaximizeButton->setObjectName("WindowMaximizeIcon");
 	mMaximizeButton->setToolTip( "Maximize" );
 	mMaximizeButton->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );
-	mMaximizeButton->setMaximumWidth(22);
+	mMaximizeButton->setMaximumWidth(buttonWidth);
 	connect(mMaximizeButton, SIGNAL(clicked()), this, SLOT(OnMaximizeButton()));
 	layout->addWidget( mMaximizeButton );
 
@@ -104,7 +122,7 @@ DockHeader::DockHeader(QDockWidget* dockWidget) : QWidget()
 	mDockButton->setObjectName("WindowDockIcon");
 	mDockButton->setToolTip( "Dock window and put it back into the interface" );
 	mDockButton->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );
-	mDockButton->setMaximumWidth(22);
+	mDockButton->setMaximumWidth(buttonWidth);
 	connect(mDockButton, SIGNAL(clicked()), this, SLOT(OnDockButton()));
 	layout->addWidget( mDockButton );
 
@@ -113,7 +131,7 @@ DockHeader::DockHeader(QDockWidget* dockWidget) : QWidget()
 	mUndockButton->setObjectName("WindowUndockIcon");
 	mUndockButton->setToolTip( "Undock window" );
 	mUndockButton->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );
-	mUndockButton->setMaximumWidth(22);
+	mUndockButton->setMaximumWidth(buttonWidth);
 	connect(mUndockButton, SIGNAL(clicked()), this, SLOT(OnDockButton()));
 	layout->addWidget( mUndockButton );
 
@@ -121,10 +139,23 @@ DockHeader::DockHeader(QDockWidget* dockWidget) : QWidget()
 	mCloseButton->setObjectName("WindowCloseIcon");
 	mCloseButton->setToolTip( "Close" );
 	mCloseButton->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );
-	mCloseButton->setMaximumWidth(22);
+	mCloseButton->setMaximumWidth(buttonWidth);
 	connect(mCloseButton, SIGNAL(clicked()), this, SLOT(OnCloseButton()));
 	layout->addWidget( mCloseButton );
-    
+
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	// Override stylesheet min-height and constrain button size on Windows
+	// Note: stylesheet min-height (15px) overrides C++ setMinimumHeight(),
+	// so we must use setStyleSheet() to actually reduce it
+	const int buttonHeight = 10;
+	const QString buttonHeightStyle = QString("min-height: %1px; max-height: %1px;").arg(buttonHeight);
+	mMinimizeButton->setStyleSheet(buttonHeightStyle);
+	mMaximizeButton->setStyleSheet(buttonHeightStyle);
+	mDockButton->setStyleSheet(buttonHeightStyle);
+	mUndockButton->setStyleSheet(buttonHeightStyle);
+	mCloseButton->setStyleSheet(buttonHeightStyle);
+#endif
+
 	connect(mDockWidget, SIGNAL(topLevelChanged(bool)), this, SLOT(OnTopLevelChanged(bool)));
 	OnUpdate();
 }

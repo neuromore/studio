@@ -33,25 +33,21 @@ endif
 
 ifeq ($(TARGET_OS),win)
 SCRIPTSFILE=Scripts.ps1
-PUBLISHERID = $(shell powershell -command "& {\
-  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass;\
+PUBLISHERID = $(shell powershell -NoProfile -ExecutionPolicy Bypass -command "& {\
   . $(DISTDIR)/$(SCRIPTSFILE);\
   Get-PublisherHash '$(PUBLISHER)'; }")
-VERSIONMAJOR = $(shell powershell -command "& {\
-  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass;\
+VERSIONMAJOR = $(shell powershell -NoProfile -ExecutionPolicy Bypass -command "& {\
   . $(DISTDIR)/$(SCRIPTSFILE);\
   Extract-Macro '$(VERSIONFILE)' '$(VERSIONMACROMAJOR)'; }")
-VERSIONMINOR = $(shell powershell -command "& {\
-  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass;\
+VERSIONMINOR = $(shell powershell -NoProfile -ExecutionPolicy Bypass -command "& {\
   . $(DISTDIR)/$(SCRIPTSFILE);\
   Extract-Macro '$(VERSIONFILE)' '$(VERSIONMACROMINOR)'; }")
-VERSIONPATCH = $(shell powershell -command "& {\
-  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass;\
+VERSIONPATCH = $(shell powershell -NoProfile -ExecutionPolicy Bypass -command "& {\
   . $(DISTDIR)/$(SCRIPTSFILE);\
   Extract-Macro '$(VERSIONFILE)' '$(VERSIONMACROPATCH)'; }")
 VERSION3 = $(VERSIONMAJOR).$(VERSIONMINOR).$(VERSIONPATCH)
 VERSION4 = $(VERSIONMAJOR).$(VERSIONMINOR).$(VERSIONPATCH).0
-ZIPPER   = $(DISTDIR)/7za.exe a -y -aoa -mx6 -bd -bb0
+ZIPPER   = tar -a -c -f
 dist-vis: dist-vis-ForestScene \
           dist-vis-InfiniteTunnel \
           dist-vis-CartoonTown \
@@ -68,11 +64,11 @@ dist-prep:
 	echo [RMD] $(DISTDIR)/$(NAME)
 	-$(call rmdir,$(DISTDIR)/$(NAME))
 	-$(call deletefiles,$(DISTDIR),$(NAME)*.zip)
-	-$(call deletefiles,$(DISTDIR),$(NAME)*.msi)
-	-$(call deletefiles,$(DISTDIR),$(NAME)*.wixpdb)
-	-$(call deletefiles,$(DISTDIR),$(NAME)*.appx)
-	-$(call deletefiles,$(DISTDIR),$(NAME)*.appxbundle)
-	-$(call deletefiles,$(DISTDIR),$(NAME)*.appxupload)
+	-$(call deletefiles,$(DISTDIR),$(APPSHORTNAME)*.msi)
+	-$(call deletefiles,$(DISTDIR),$(APPSHORTNAME)*.wixpdb)
+	-$(call deletefiles,$(DISTDIR),$(APPSHORTNAME)*.appx)
+	-$(call deletefiles,$(DISTDIR),$(APPSHORTNAME)*.appxbundle)
+	-$(call deletefiles,$(DISTDIR),$(APPSHORTNAME)*.appxupload)
 	echo [MKD] $(DISTDIR)/$(NAME)
 	-$(call mkdir,$(DISTDIR)/$(NAME))
 	-$(call mkdir,$(DISTDIR)/$(NAME)/resources)
@@ -146,25 +142,24 @@ dist-dll-arm64: dist-prep
 	echo [DLL] Copy ARM64 DLL
 dist-bin-%: dist-prep dist-dll-%
 	echo [BIN] $(DISTDIR)/$(NAME)/$*
-	$(call copyfiles,./bin/win-$*/$(NAME)$(EXTBIN),$(DISTDIR)/$(NAME)/$*/$(NAME)$(EXTBIN))
-	$(call copyfiles,./bin/win-$*/$(NAME)$(EXTPDB),$(DISTDIR)/$(NAME)/$*/$(NAME)$(EXTPDB))
+	$(call copyfiles,./bin/win-$*/$(OUTNAME)$(EXTBIN),$(DISTDIR)/$(NAME)/$*/$(OUTNAME)$(EXTBIN))
+	$(call copyfiles,./bin/win-$*/$(OUTNAME)$(EXTPDB),$(DISTDIR)/$(NAME)/$*/$(OUTNAME)$(EXTPDB))
 	$(call sleep,3)
-	echo [STR] $(DISTDIR)/$(NAME)/$*/$(NAME)$(EXTBIN)
-	$(STRIP) $(STRIPFLAGS) $(DISTDIR)/$(NAME)/$*/$(NAME)$(EXTBIN)
-	echo [SIG] $(DISTDIR)/$(NAME)/$*/$(NAME)$(EXTBIN)
+	echo [STR] $(DISTDIR)/$(NAME)/$*/$(OUTNAME)$(EXTBIN)
+	$(STRIP) $(STRIPFLAGS) $(DISTDIR)/$(NAME)/$*/$(OUTNAME)$(EXTBIN)
+	echo [SIG] $(DISTDIR)/$(NAME)/$*/$(OUTNAME)$(EXTBIN)
 ifeq ($(SIGN_PFX_PASS),)
-	$(call sign,$(DISTDIR)/$(NAME)/$*/$(NAME)$(EXTBIN),$(SIGN_PFX_FILE))
+	$(call sign,$(DISTDIR)/$(NAME)/$*/$(OUTNAME)$(EXTBIN),$(SIGN_PFX_FILE))
 else
-	$(call signp,$(DISTDIR)/$(NAME)/$*/$(NAME)$(EXTBIN),$(SIGN_PFX_FILE),$(SIGN_PFX_PASS))
+	$(call signp,$(DISTDIR)/$(NAME)/$*/$(OUTNAME)$(EXTBIN),$(SIGN_PFX_FILE),$(SIGN_PFX_PASS))
 endif
 	echo [SYM] $(DISTDIR)/$(NAME)/upload/$(NAME)-$*.appxsym
-	$(ZIPPER) $(DISTDIR)/$(NAME)/upload/$(NAME)-$*.appxsym.zip $(DISTDIR)/$(NAME)/$*/$(NAME)$(EXTPDB)	
+	cd $(DISTDIR)/$(NAME)/$* && $(ZIPPER) ../upload/$(NAME)-$*.appxsym.zip $(OUTNAME)$(EXTPDB)
 	$(call move,$(DISTDIR)/$(NAME)/upload/$(NAME)-$*.appxsym.zip,$(DISTDIR)/$(NAME)/upload/$(NAME)-$*.appxsym)
-	echo [MSI] $(DISTDIR)/$(NAME)-$(VERSION3)-win-10-$*.msi
-	powershell -command "& { \
-	  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; \
-	  . $(DISTDIR)/Harvest.ps1 -in $(DISTDIR)/$(NAME).wxs -out $(DISTDIR)/$(NAME)/MSI.$*.wxs -path $(DISTDIR)/$(NAME)/$*; }"  
-	wix extension add WixToolset.Firewall.wixext
+	echo [MSI] $(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10-$*.msi
+	powershell -NoProfile -ExecutionPolicy Bypass -command "& { \
+	  . $(DISTDIR)/Harvest.ps1 -in $(DISTDIR)/$(NAME).wxs -out $(DISTDIR)/$(NAME)/MSI.$*.wxs -path $(DISTDIR)/$(NAME)/$*; }"
+	wix extension add WixToolset.Firewall.wixext/4.0.1
 	wix build -arch $* \
 	  -ext WixToolset.Firewall.wixext \
 	  -d APPNAME="$(APPNAME)" \
@@ -174,16 +169,25 @@ endif
 	  -d VERSION=$(VERSION4) \
 	  -b $(DISTDIR)/$(NAME) \
 	  $(DISTDIR)/$(NAME)/MSI.$*.wxs \
-	  -out $(DISTDIR)/$(NAME)-$(VERSION3)-win-10-$*.msi
+	  -out $(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10-$*.msi
 ifeq ($(SIGN_PFX_PASS),)
-	$(call sign,$(DISTDIR)/$(NAME)-$(VERSION3)-win-10-$*.msi,$(SIGN_PFX_FILE))
+	$(call sign,$(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10-$*.msi,$(SIGN_PFX_FILE))
 else
-	$(call signp,$(DISTDIR)/$(NAME)-$(VERSION3)-win-10-$*.msi,$(SIGN_PFX_FILE),$(SIGN_PFX_PASS))
+	$(call signp,$(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10-$*.msi,$(SIGN_PFX_FILE),$(SIGN_PFX_PASS))
 endif
-dist: dist-prep dist-vis dist-bin-x64 dist-bin-x86 dist-bin-arm64
-	echo [BDL] $(DISTDIR)/$(NAME)-$(VERSION3)-win-10.appxbundle
+# Detect which architectures have binaries available
+# Note: Make runs from build/make/, so ./bin/ is correct for build/make/bin/
+DIST_ARCHS_AVAILABLE := $(foreach arch,x64 x86 arm64,$(if $(wildcard ./bin/win-$(arch)/$(OUTNAME)$(EXTBIN)),$(arch)))
+DIST_ARCHS_TARGETS := $(addprefix dist-bin-,$(DIST_ARCHS_AVAILABLE))
+
+# Only build APPX bundle if all three architectures are present (Windows Store requirement)
+DIST_HAS_ALL_ARCHS := $(if $(filter x64 x86 arm64,$(DIST_ARCHS_AVAILABLE)),$(if $(filter 3,$(words $(DIST_ARCHS_AVAILABLE))),yes))
+
+dist: dist-prep dist-vis $(DIST_ARCHS_TARGETS)
+ifeq ($(DIST_HAS_ALL_ARCHS),yes)
+	echo [BDL] $(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10.appxbundle
 	$(call makepkg,$(DISTDIR)/$(NAME)/Layout.xml,$(DISTDIR))
-	echo [SIG] $(DISTDIR)/$(NAME)-$(VERSION3)-win-10.appxbundle
+	echo [SIG] $(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10.appxbundle
 ifeq ($(SIGN_PFX_PASS),)
 	$(call sign,$(DISTDIR)/$(NAME).appxbundle,$(SIGN_PFX_FILE))
 	$(call sign,$(DISTDIR)/$(NAME)-x64.appx,$(SIGN_PFX_FILE))
@@ -195,11 +199,14 @@ else
 	$(call signp,$(DISTDIR)/$(NAME)-x86.appx,$(SIGN_PFX_FILE),$(SIGN_PFX_PASS))
 	$(call signp,$(DISTDIR)/$(NAME)-arm64.appx,$(SIGN_PFX_FILE),$(SIGN_PFX_PASS))
 endif
-	echo [APU] $(DISTDIR)/$(NAME)-$(VERSION3)-win-10.appxupload
+	echo [APU] $(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10.appxupload
 	$(call copyfiles,$(DISTDIR)/$(NAME).appxbundle,$(DISTDIR)/$(NAME)/upload/$(NAME).appxbundle)
-	$(ZIPPER) $(DISTDIR)/$(NAME).appxupload.zip $(DISTDIR)/$(NAME)/upload/*
-	$(call move,$(DISTDIR)/$(NAME).appxupload.zip,$(DISTDIR)/$(NAME)-$(VERSION3)-win-10.appxupload)	
-	$(call move,$(DISTDIR)/$(NAME).appxbundle,$(DISTDIR)/$(NAME)-$(VERSION3)-win-10.appxbundle)
+else
+	echo "[SKP] APPX bundle (not all architectures available: $(DIST_ARCHS_AVAILABLE))"
+endif
+	cd $(DISTDIR)/$(NAME)/upload && $(ZIPPER) ../../$(APPSHORTNAME).appxupload.zip *
+	$(call move,$(DISTDIR)/$(APPSHORTNAME).appxupload.zip,$(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10.appxupload)
+	-$(call move,$(DISTDIR)/$(NAME).appxbundle,$(DISTDIR)/$(APPSHORTNAME)-$(VERSION3)-win-10.appxbundle)
 endif
 
 ##############################################################################################################
@@ -220,8 +227,10 @@ OSXSDKVER    = $(shell xcrun --show-sdk-version)
 OSXSDKBUILDV = $(shell xcrun --show-sdk-build-version)
 XCODEVER     = $(shell xcodebuild -version | grep -E -m1 'Xcode' | sed 's/Xcode //g')
 XCODEBUILDV  = $(shell xcodebuild -version | grep -E -m1 'Build version' | sed 's/Build version //g')
-PKGSIGNED    = $(NAME)-$(VERSION3)-macOS-10.15-universal.pkg
-PKGUNSIGNED  = $(NAME)-$(VERSION3)-macOS-10.15-universal-unsigned.pkg
+PKGSIGNED    = $(APPSHORTNAME)-$(VERSION3)-macOS-10.15-universal.pkg
+PKGUNSIGNED  = $(APPSHORTNAME)-$(VERSION3)-macOS-10.15-universal-unsigned.pkg
+DMGSIGNED    = $(APPSHORTNAME)-$(VERSION3)-macOS-10.15-universal.dmg
+DMGUNSIGNED  = $(APPSHORTNAME)-$(VERSION3)-macOS-10.15-universal-unsigned.dmg
 
 dist-vis: dist-vis-ForestScene \
           dist-vis-InfiniteTunnel \
@@ -277,14 +286,14 @@ dist-%: dist-prep
 dist: dist-prep dist-x64 dist-arm64 dist-vis
 	@echo [MKD] $(APPNAME).app/Contents/MacOS
 	@mkdir -p $(DISTDIRAPP)/Contents/MacOS
-	@echo [LIP] $(NAME)$(EXTBIN)
-	@lipo -create -output $(DISTDIRAPP)/Contents/MacOS/$(NAME) \
-	  ./bin/osx-x64/$(NAME)$(EXTBIN) \
-	  ./bin/osx-arm64/$(NAME)$(EXTBIN)
+	@echo [LIP] $(OUTNAME)$(EXTBIN)
+	@lipo -create -output $(DISTDIRAPP)/Contents/MacOS/$(OUTNAME) \
+	  ./bin/osx-x64/$(OUTNAME)$(EXTBIN) \
+	  ./bin/osx-arm64/$(OUTNAME)$(EXTBIN)
 	@echo [SYM] $(NAME).dSYM
 	@dsymutil \
 	  -out $(DISTDIR)/$(NAME).dSYM \
-	  $(DISTDIRAPP)/Contents/MacOS/$(NAME)
+	  $(DISTDIRAPP)/Contents/MacOS/$(OUTNAME)
 	@echo [INF] $(NAME).dSYM
 	@dwarfdump --uuid $(DISTDIR)/$(NAME).dSYM
 #	@echo [VFY] $(NAME).dSYM
@@ -293,9 +302,9 @@ dist: dist-prep dist-x64 dist-arm64 dist-vis
 	@xcrun symbols -noTextInSOD -noDaemon -arch all \
 	  -symbolsPackageDir $(DISTDIR)/$(NAME).symbols \
 	  $(DISTDIR)/$(NAME).dSYM
-	@echo [STR] $(APPNAME).app/Contents/MacOS/$(NAME)
-	@$(STRIP) $(STRIPFLAGS) $(DISTDIRAPP)/Contents/MacOS/$(NAME)
-	@chmod +x $(DISTDIRAPP)/Contents/MacOS/$(NAME)
+	@echo [STR] $(APPNAME).app/Contents/MacOS/$(OUTNAME)
+	@$(STRIP) $(STRIPFLAGS) $(DISTDIRAPP)/Contents/MacOS/$(OUTNAME)
+	@chmod +x $(DISTDIRAPP)/Contents/MacOS/$(OUTNAME)
 	@echo [MKD] $(APPNAME).app/Contents/Resources
 	@mkdir -p $(DISTDIRAPP)/Contents/Resources
 	@echo [ICO] $(NAME).icns
@@ -344,45 +353,28 @@ else
 	  $(DISTDIRAPP)
 	@echo [VFY] $(APPNAME).app
 	@codesign --verify -vvvd $(DISTDIRAPP)
-	@echo [PKG] $(PKGUNSIGNED)
-	@pkgbuild \
-	  --version $(VERSION3) \
-	  --root $(DISTDIR)/$(NAME) \
-	  --install-location /Applications \
-	  --component-plist $(DISTDIR)/$(NAME).Component.plist \
-	  $(DISTDIR)/$(PKGUNSIGNED)
-endif
-	@echo [FIL] $(PKGUNSIGNED)
-	@pkgutil --payload-files $(DISTDIR)/$(PKGUNSIGNED)
+	@echo [DMG] $(DMGUNSIGNED)
+	@mkdir -p $(DISTDIR)/dmg-temp
+	@cp -R $(DISTDIRAPP) $(DISTDIR)/dmg-temp/
+	@ln -s /Applications $(DISTDIR)/dmg-temp/Applications
+	@hdiutil create -volname "$(APPNAME)" \
+	  -srcfolder $(DISTDIR)/dmg-temp \
+	  -ov -format UDZO \
+	  $(DISTDIR)/$(DMGUNSIGNED)
+	@rm -rf $(DISTDIR)/dmg-temp
 ifneq ($(PRODUCTSIGNCN),)
-	@echo [SIG] $(PKGSIGNED)
-	@productsign \
-	  --sign "$(PRODUCTSIGNCN)" \
+	@echo [SIG] $(DMGSIGNED)
+	@codesign --verbose \
+	  --sign "$(PUBLISHERCN)" \
 	  --keychain $(KEYCHAIN) \
 	  --timestamp \
-	  $(DISTDIR)/$(PKGUNSIGNED) \
-	  $(DISTDIR)/$(PKGSIGNED)
-	@echo [VFY] $(PKGSIGNED)
-	@pkgutil --check-signature $(DISTDIR)/$(PKGSIGNED)
+	  $(DISTDIR)/$(DMGUNSIGNED)
+	@mv $(DISTDIR)/$(DMGUNSIGNED) $(DISTDIR)/$(DMGSIGNED)
+	@echo [VFY] $(DMGSIGNED)
+	@codesign --verify -vvvd $(DISTDIR)/$(DMGSIGNED)
 ifneq ($(APPLE_ID),)
-ifeq ($(APPLE_DIST_STORE),true)
-	@echo [VAL] $(PKGSIGNED)
-	@xcrun altool --validate-app \
-	  -f $(DISTDIR)/$(PKGSIGNED) \
-	  -t macOS \
-	  -u $(APPLE_ID) \
-	  -p $(APPLE_APPSPEC_PASS)
-ifeq ($(APPLE_UPLOAD_STORE),true)
-	@echo [UPL] $(PKGSIGNED)
-	@xcrun altool --upload-app \
-	  -f $(DISTDIR)/$(PKGSIGNED) \
-	  -t macOS \
-	  -u $(APPLE_ID) \
-	  -p $(APPLE_APPSPEC_PASS)
-endif
-else
-	@echo [VAL] $(PKGSIGNED)
-	@xcrun notarytool submit $(DISTDIR)/$(PKGSIGNED) \
+	@echo [NOT] $(DMGSIGNED)
+	@xcrun notarytool submit $(DISTDIR)/$(DMGSIGNED) \
 	  --apple-id=$(APPLE_ID) \
 	  --team-id=$(APPLE_TEAM_ID) \
 	  --password=$(APPLE_APPSPEC_PASS) \
@@ -396,6 +388,8 @@ else
 	    --apple-id=$(APPLE_ID) \
 	    --team-id=$(APPLE_TEAM_ID) \
 	    --password=$(APPLE_APPSPEC_PASS)"
+	@echo [STA] $(DMGSIGNED)
+	@xcrun stapler staple $(DISTDIR)/$(DMGSIGNED)
 endif
 endif
 endif
@@ -426,7 +420,7 @@ dist-%: dist-prep
 		(arm64) echo arm64;; \
 		(arm)   echo armhf;; \
 	  esac))
-	$(eval DEBFILE=$(NAME)-$(VERSION3)-ubuntu-$(LSBREL)-$(DISTDEBARCH).deb)
+	$(eval DEBFILE=$(APPSHORTNAME)-$(VERSION3)-ubuntu-$(LSBREL)-$(DISTDEBARCH).deb)
 	echo [PRE] $(DEBFILE)
 	mkdir -p $(DISTDIR)/$(NAME)-$*/DEBIAN
 	mkdir -p $(DISTDIR)/$(NAME)-$*/usr/bin
@@ -441,7 +435,7 @@ dist-%: dist-prep
 	cp $(DISTDIR)/$(NAME).desktop $(DISTDIR)/$(NAME)-$*/usr/share/applications/$(APPSHORTNAME).desktop
 	sed -i 's/{DISPLAYNAME}/${APPNAME}/g' $(DISTDIR)/$(NAME)-$*/usr/share/applications/$(APPSHORTNAME).desktop
 	sed -i 's/{APPSHORTNAME}/${APPSHORTNAME}/g' $(DISTDIR)/$(NAME)-$*/usr/share/applications/$(APPSHORTNAME).desktop
-	cp ./bin/linux-$*/$(NAME)$(EXTBIN) $(DISTDIR)/$(NAME)-$*/usr/bin/$(APPSHORTNAME)$(EXTBIN)
+	cp ./bin/linux-$*/$(OUTNAME)$(EXTBIN) $(DISTDIR)/$(NAME)-$*/usr/bin/$(APPSHORTNAME)$(EXTBIN)
 	@chmod +x $(DISTDIR)/$(NAME)-$*/usr/bin/$(APPSHORTNAME)$(EXTBIN)
 	-cp ./../../deps/prebuilt/linux/$*/*.so $(DISTDIR)/$(NAME)-$*/usr/lib/
 	for vis in $(VISUALIZATIONS) ; do \

@@ -106,6 +106,11 @@ class QTBASE_API QtBaseManager : public QObject
 
 		static void MakeTransparentButton(QPushButton* button, const char* iconFilename, const char* toolTipText, uint32 width=20, uint32 height=20);
 
+		// DPI-aware scaling for pixel sizes
+		// Use this instead of hardcoded setPixelSize() values for proper Windows DPI scaling
+		static int ScaledPixelSize(int basePixelSize);
+		static double GetDpiScale();
+
 		//static void MakeHoverButton(QPushButton* button, const char* iconPath, const char* iconHoverPath, const char* iconDisabledPath, const char* toolTipText, uint32 width=20, uint32 height=20);
 		//static Core::String CreateButtonStyle(const char* iconPath, const char* iconHoverPath, const char* iconDisabledPath);
 

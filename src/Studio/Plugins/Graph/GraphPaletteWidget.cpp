@@ -148,7 +148,12 @@ void GraphPaletteWidget::InitInterface()
 	mList->setFlow( QListView::LeftToRight );
 	//mList->setResizeMode( QListView::Adjust );
 	mList->setDragDropMode( QAbstractItemView::DragOnly );
+	// Smaller on Windows to compensate for Qt DPI scaling
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mList->setIconSize( QSize(32, 32) );
+#else
 	mList->setIconSize( QSize(48, 48) );
+#endif
 
 	setMinimumHeight( 100 );
 	setMaximumHeight( 280 );

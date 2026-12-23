@@ -183,8 +183,13 @@ class ENGINE_API Classifier : public Graph, public Core::EventHandler
 		void Finalize(const Core::Time& elapsed, const Core::Time& delta);
 
 		// resume/pause classifier execution
+		//
+		// Pausing does not stop the graph from being updated: the signal keeps flowing so
+		// the view and feedback windows stay live. It marks the graph as paused so nodes
+		// that adapt over time can hold their state until the session resumes.
 		void Pause();
 		void Continue();
+		bool IsPaused() const override									{ return mIsPaused; }
 		void Stop();
 
 		//

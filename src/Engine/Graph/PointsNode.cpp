@@ -181,10 +181,16 @@ void PointsNode::DEPRECATED_Update(const Time& elapsed, const Time& delta)
 		// clamp the score value
 		value = Clamp<double>(value, 0.0, 1.0);
 
-		// calculate the game points based on the integrated area over time
-		const double pointsToAdd = value * pointsMultiplier * timeDelta;
-		mPoints += pointsToAdd;
-		
+		// Points are integrated over time, so they must not keep accruing while the session
+		// is paused and the client is not training. The sample is still emitted, holding
+		// the total reached so far, so nothing downstream stalls.
+		if (mParentGraph == NULL || mParentGraph->IsPaused() == false)
+		{
+			// calculate the game points based on the integrated area over time
+			const double pointsToAdd = value * pointsMultiplier * timeDelta;
+			mPoints += pointsToAdd;
+		}
+
 		mIntegratedInput.AddSample(mPoints);
 	}
 

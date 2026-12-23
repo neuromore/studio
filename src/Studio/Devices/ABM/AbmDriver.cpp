@@ -53,7 +53,11 @@ AbmDriver::~AbmDriver()
 	LogDetailedInfo("Destructing Advanced Brain Monitoring driver ...");
 
 	// stop and remove the thread
+	if (mThread != NULL)
+		mThread->Stop();
+
 	delete mThread;
+	delete mAbmThreadHandler;
 
 	// remove event handler
 	CORE_EVENTMANAGER.RemoveEventHandler(this);

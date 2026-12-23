@@ -61,6 +61,12 @@ FrequencyBand::~FrequencyBand()
 // copy over values from other frequency band
 void FrequencyBand::SetFromFrequencyBand(FrequencyBand* band)
 {
+	if (band == NULL)
+	{
+		LogError("FrequencyBand::SetFromFrequencyBand(): band is NULL");
+		return;
+	}
+
 	mName = band->GetName();
 	mDescription = band->GetDescription();
 	mColor = band->GetColor();
@@ -72,6 +78,10 @@ void FrequencyBand::SetFromFrequencyBand(FrequencyBand* band)
 // calculate average band magnitude
 double FrequencyBand::CalcMagnitude(const Spectrum* spectrum)
 {
+	// guard against null or empty spectrum
+	if (spectrum == NULL || spectrum->GetNumBins() == 0)
+		return 0.0;
+
 	// reset the magnitude and the counter
 	double magnitude	= 0.0;
 	uint32 counter		= 0;
@@ -100,6 +110,10 @@ double FrequencyBand::CalcMagnitude(const Spectrum* spectrum)
 // calculate average power
 double FrequencyBand::CalcPower(const Spectrum* spectrum)
 {
+	// guard against null or empty spectrum
+	if (spectrum == NULL || spectrum->GetNumBins() == 0)
+		return 0.0;
+
 	// reset the magnitude and the counter
 	double powerSum		= 0.0;
 	uint32 counter		= 0;
@@ -128,9 +142,14 @@ double FrequencyBand::CalcPower(const Spectrum* spectrum)
 // calculate average phase
 double FrequencyBand::CalcPhase(const Spectrum* spectrum)
 {
-	// reset the magnitude and the counter
-	double phaseSum		= 0.0;
-	uint32 counter		= 0;
+	// guard against null or empty spectrum
+	if (spectrum == NULL || spectrum->GetNumBins() == 0)
+		return 0.0;
+
+	// use circular mean for phase averaging
+	double sinSum = 0.0;
+	double cosSum = 0.0;
+	uint32 counter = 0;
 
 	const uint32 numValues = spectrum->GetNumBins();
 	for (uint32 i=0; i<numValues; ++i)
@@ -142,12 +161,13 @@ double FrequencyBand::CalcPhase(const Spectrum* spectrum)
 		if (frequency > mMaxFrequency || frequency < mMinFrequency)
 			continue;
 
-		phaseSum += phase;
+		sinSum += Math::SinD(phase);
+		cosSum += Math::CosD(phase);
 		counter++;
 	}
 
 	if (counter == 0)
 		return 0.0;
 
-	return phaseSum / (double)counter;
+	return Math::ATan2D(sinSum / counter, cosSum / counter);
 }

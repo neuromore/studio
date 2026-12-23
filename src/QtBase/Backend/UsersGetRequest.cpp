@@ -20,7 +20,7 @@ UsersGetRequest::UsersGetRequest(const char* token, uint32 page, uint32 pageSize
 	SetDisplayText("Getting users ...");
 
 	// url
-	SetUrl( "/api/users/get" );
+	SetUrl( "users/get" );
 
 	// request method
 	SetRequestMethod( REQUESTMETHOD_GET );

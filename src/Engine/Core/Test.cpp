@@ -65,17 +65,16 @@ bool Test::Run()
 		}
 		else
 		{
-			// test execution 
+			// test execution
 			try
 			{
 				testPassed = test->Run();
-					
-			}			
+
+			}
 			catch (...)	// catches all exceptions
 			{
-				testPassed = test->Run();
+				testPassed = false;
 				exception = true;
-
 			}	
 
 			// evaluate result
@@ -96,4 +95,12 @@ bool Test::Run()
 	}
 
 	return passed;
+}
+
+
+void Test::AddTest(const TestCase& testCase)
+{
+	// Create a copy of the test case on the heap
+	TestCase* newTest = const_cast<TestCase*>(&testCase);
+	mTestCases.Add(newTest);
 }

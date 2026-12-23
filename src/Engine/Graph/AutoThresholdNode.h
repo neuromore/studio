@@ -151,6 +151,13 @@ class ENGINE_API AutoThresholdNode : public ProcessorNode
 
 				Histogram				mHistogram;
 
+				// Set while the histogram holds a window with a gap in it, which is what a
+				// paused session leaves behind: the samples are consumed but not learned
+				// from. The sliding window update is skipped until a whole epoch can be
+				// used to rebuild it, because removing samples that were never added
+				// corrupts the bin counts. See Update().
+				bool					mNeedsHistogramRebuild = false;
+
 				double CalcHighInputThreshold (double inputValue);
 				double CalcLowInputThreshold (double inputValue);
 				double CalcHighAutoThreshold (double lowThreshold, double target);

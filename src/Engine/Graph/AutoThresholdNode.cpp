@@ -205,6 +205,11 @@ void AutoThresholdNode::Update(const Time& elapsed, const Time& delta)
 		return;
 
 	// update the baseclass
+	//
+	// While the session is paused ProcessorNode freezes the processors, which holds the
+	// learned distribution so the thresholds stop drifting while the client is not actually
+	// training. The processor keeps consuming and emitting, so the feedback chain below it
+	// carries on producing values.
 	ProcessorNode::Update(elapsed, delta);
 }
 
@@ -234,7 +239,10 @@ void AutoThresholdNode::Processor::ReInit()
 	mIsInitialized = false;
 
 	mHistogram.Clear();
-	
+
+	// an empty histogram is rebuilt from scratch anyway, so there is no gap to close
+	mNeedsHistogramRebuild = false;
+
 	// NOTE: don't check inputs here, everything was checked in the nodes ReInit function
 
 
@@ -299,10 +307,31 @@ void AutoThresholdNode::Processor::Update()
 	const bool isEmpty = (mHistogram.GetNumValues() == 0);
 	const bool isTooSmall = (minValue < mHistogram.GetMinValue() || maxValue > mHistogram.GetMaxValue());				// histogram range doesn't cover the input values
 	//const bool isTooLarge = (mHistogram.GetMaxValue() - mHistogram.GetMinValue()) > 20.0 * (maxValue - minValue);		// only 5% of the histogram are actually used
-	const bool isTooLarge = (maxValue - minValue) / mHistogram.GetBinWidth();		// value range is covered by less than 100 bins (= possible 'steps' in the output)
+	const double binWidth = mHistogram.GetBinWidth();
+	const bool isTooLarge = (binWidth > 0) ? ((maxValue - minValue) / binWidth < 100) : false;		// value range is covered by less than 100 bins (= possible 'steps' in the output)
 	const bool needRebuildHistogram = isEmpty || isTooSmall || isTooLarge;
 
-	if (needRebuildHistogram && canRebuildHistogram)
+	// While the session is paused the histogram is left exactly as it is, so the thresholds
+	// derived from it stop moving. The signal samples are still consumed and flushed below
+	// and step 3 still emits thresholds, so nothing downstream stalls.
+	//
+	// Skipping the histogram update does break the sliding window invariant that step 2.1
+	// below relies on: it holds the last mNumSamples samples and removes the one leaving
+	// the window for every one it adds. After a pause the histogram still holds pre-pause
+	// samples while the removal indices point inside the pause, so step 2.1 would remove
+	// values that were never added - tripping the assert in Histogram::RemoveValue and
+	// drifting the bin counts away from mNumValues, which skews the very distribution the
+	// freeze exists to protect. The window is therefore rebuilt from one whole epoch once
+	// the pause ends, and the pre-pause histogram is kept until that rebuild can happen so
+	// the thresholds stay where they were.
+	if (IsFrozen() == true)
+	{
+		// nothing to learn from this block, and the samples dropped here leave a gap in
+		// the window that only a full rebuild can close
+		if (numSignalSamples > 0)
+			mNeedsHistogramRebuild = true;
+	}
+	else if ((needRebuildHistogram || mNeedsHistogramRebuild) && canRebuildHistogram)
 	{
 		//LogDebug("Rebuilding Histogram");
 
@@ -330,8 +359,12 @@ void AutoThresholdNode::Processor::Update()
 
 
 		// Note: we don't have to process new samples, they are already contained in the processed epoch
+
+		// an epoch is contiguous, so the window covers the signal again and step 2.1 can
+		// resume removing the samples that leave it
+		mNeedsHistogramRebuild = false;
 	}
-	else if (needRebuildHistogram == false) // update histogram from the signal by adding new and removing old values
+	else if (needRebuildHistogram == false && mNeedsHistogramRebuild == false) // update histogram from the signal by adding new and removing old values
 	{
 		// Step 2.1: add new samples and remove old ones
 		for (uint32 i=0; i<numSignalSamples; ++i)

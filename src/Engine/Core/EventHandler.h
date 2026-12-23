@@ -71,6 +71,11 @@ class ENGINE_API EventHandler
 		virtual void OnPreparedSession()						{}
 		virtual void OnStartSession()							{}
 		virtual void OnStopSession()							{}
+
+		// the session was paused / resumed by the operator. The engine keeps updating
+		// while paused so views stay live, these only signal the change of state.
+		virtual void OnPauseSession()							{}
+		virtual void OnContinueSession()						{}
 		virtual void OnSessionUserChanged(const User& user)		{}
 
 		// Visualization Tier Control Events (from any to NetworkServer)
@@ -100,7 +105,7 @@ class ENGINE_API EventHandler
 		// Device Manager Events (from device manager to any)
 		virtual void OnDeviceAdded(Device* device)														{}
 		virtual void OnRemoveDevice(Device* device)														{}
-		virtual void OnDeviceRemoved(Device* device)													{}
+		virtual void OnDeviceRemoved(uint32 deviceId)													{}
 
 		// Misc Events (from engine to any)
 		virtual void OnActiveBciChanged(BciDevice* device)												{}

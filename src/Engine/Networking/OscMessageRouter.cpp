@@ -80,7 +80,10 @@ void OscMessageRouter::RouteMessages(OscPacketParser* packet)
 	// get the number of messages inside the packet and return directly if there are none
 	const uint32 numMessages = packet->GetNumMessages();
 	if (numMessages == 0)
+	{
+		mLock.Unlock();
 		return;
+	}
 
 	// iterate through the messages and route them to the correct message queues
 	for (uint32 i=0; i<numMessages; ++i)
@@ -130,9 +133,9 @@ OscMessageQueue* OscMessageRouter::GetMessageQueue(OscReceiver* receiver)
 	}
 
 	// also check catch all receiver
-	if (mCatchAllReceiver->mReceiver == receiver)
+	if (mCatchAllReceiver != NULL && mCatchAllReceiver->mReceiver == receiver)
 		return &mCatchAllReceiver->mQueue;
-	
+
 	return NULL;
 }
 
@@ -162,15 +165,12 @@ OscMessageQueue* OscMessageRouter::FindMessageQueueByOscAddress(const char* addr
 // register a new receiver
 void OscMessageRouter::RegisterReceiver(OscReceiver* receiver)
 {
-	mLock.Lock();
-
-	// create the receiver link object
+	// allocate outside of lock to minimize lock duration
 	ReceiverLinkObject* linkObject = new ReceiverLinkObject();
 	linkObject->mReceiver = receiver;
 
-	// add the link object to the managed array
+	mLock.Lock();
 	mReceiverLinkObjects.Add( linkObject );
-
 	mLock.Unlock();
 }
 
@@ -178,12 +178,15 @@ void OscMessageRouter::RegisterReceiver(OscReceiver* receiver)
 // register catch-all receiver that receives all unroutable messages
 void OscMessageRouter::RegisterCatchAllReceiver(OscReceiver* receiver)
 {
+	// allocate outside of lock to minimize lock duration
+	ReceiverLinkObject* linkObject = new ReceiverLinkObject();
+	linkObject->mReceiver = receiver;
+
 	mLock.Lock();
-
-	// create the catch all receiver link object
-	mCatchAllReceiver = new ReceiverLinkObject();
-	mCatchAllReceiver->mReceiver = receiver;
-
+	// delete old catch-all if exists
+	if (mCatchAllReceiver != NULL)
+		delete mCatchAllReceiver;
+	mCatchAllReceiver = linkObject;
 	mLock.Unlock();
 }
 

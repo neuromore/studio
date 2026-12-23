@@ -122,6 +122,38 @@ void Session::Stop()
 }
 
 
+// pause the session
+//
+// Only the parts of a session that represent the client actually training are held:
+// the exercise timer stops advancing (Update() accumulates paused time instead) and
+// listeners stop audio and any adaptation. The engine keeps updating, so the view and
+// feedback windows carry on showing live data while paused.
+void Session::Pause()
+{
+	// only a running session can be paused, and pausing twice is a no-op
+	if (mIsRunning == false || mIsPaused == true)
+		return;
+
+	mIsPaused = true;
+
+	// emit event
+	EMIT_EVENT( OnPauseSession() );
+}
+
+
+// resume the session
+void Session::Continue()
+{
+	if (mIsRunning == false || mIsPaused == false)
+		return;
+
+	mIsPaused = false;
+
+	// emit event
+	EMIT_EVENT( OnContinueSession() );
+}
+
+
 // reset the session
 void Session::Reset()
 {

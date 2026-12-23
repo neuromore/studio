@@ -91,9 +91,9 @@ PLATDIR = $(dir $(lastword $(MAKEFILE_LIST)))
 # Include file for this target arch
 -include $(PLATDIR)/$(DETECTED_OS)-$(DETECTED_ARCH)-$(TARGET_OS)-$(TARGET_ARCH).mk
 
-# Debug by default
+# Release by default
 ifeq ($(MODE),)
-MODE = debug
+MODE = release
 endif
 
 # Debug vs. Release

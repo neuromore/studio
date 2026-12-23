@@ -112,9 +112,9 @@ void ChannelSelectorNode::ReInit(const Time& elapsed, const Time& delta)
 	Port& inPort = GetInputPort(INPUTPORT_SET);
 	if (inPort.HasConnection() == true && inPort.GetChannels() != NULL)
 	{
-		if (inPort.GetChannels() != NULL && inPort.GetChannels()->GetNumChannels() == 0)
+		if (inPort.GetChannels()->GetNumChannels() == 0)
 		{
-			//mIsInitialized = false;
+			mIsInitialized = false;
 		}
 	}
 
@@ -176,13 +176,18 @@ void ChannelSelectorNode::OnAttributesChanged()
 // start the node: create output ports and channels
 void ChannelSelectorNode::Start(const Time& elapsed)
 {
-	// remember number of ports in attribute
-	SetInt32Attribute("numOutputPorts", mInputReader.GetNumChannels());
-
 	DeleteOutputChannels();
 	CollectSelectedInputChannels();		// collect channels first
-	ReInitOutputPorts();				// init ports (empty, without channels)
-	ReInitOutputChannels();				// init output channels and connect them to the ports; also name the ports
+
+	// Only rebuild output port layout when we actually have channels.
+	// Calling ReInitOutputPorts() with 0 channels would invoke InitOutputPorts(0),
+	// which permanently removes output ports and their downstream connections from the graph.
+	if (mMapping.Size() > 0)
+	{
+		SetInt32Attribute("numOutputPorts", mInputReader.GetNumChannels());
+		ReInitOutputPorts();			// init ports (empty, without channels)
+		ReInitOutputChannels();			// init output channels and connect them to the ports; also name the ports
+	}
 
 	// Note: we have to call SPNode::Start after we created the channels
 	SPNode::Start(elapsed);

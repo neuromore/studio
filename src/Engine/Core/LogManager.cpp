@@ -205,8 +205,10 @@ void LogManager::LogCritical_Internal(const char* what, va_list args)
 	{
 		mVarArgBuffer.Clear();
 
-		// construct the final log line
-		vsprintf(mVarArgBuffer.AsChar(), what, args);
+		// construct the final log line with buffer size protection
+		const uint32 bufferSize = mVarArgBuffer.GetMaxLength();
+		vsnprintf(mVarArgBuffer.AsChar(), bufferSize, what, args);
+		mVarArgBuffer.AsChar()[bufferSize > 0 ? bufferSize - 1 : 0] = '\0';
 		va_end(args);
 
 		// log the message
@@ -226,7 +228,9 @@ void LogManager::LogError_Internal(const char* what, va_list args)
 	{
 		mVarArgBuffer.Clear();
 
-		vsprintf(mVarArgBuffer.AsChar(), what, args);
+		const uint32 bufferSize = mVarArgBuffer.GetMaxLength();
+		vsnprintf(mVarArgBuffer.AsChar(), bufferSize, what, args);
+		mVarArgBuffer.AsChar()[bufferSize > 0 ? bufferSize - 1 : 0] = '\0';
 		va_end(args);
 
 		// log the message
@@ -246,7 +250,9 @@ void LogManager::LogWarning_Internal(const char* what, va_list args)
 	{
 		mVarArgBuffer.Clear();
 
-		vsprintf(mVarArgBuffer.AsChar(), what, args);
+		const uint32 bufferSize = mVarArgBuffer.GetMaxLength();
+		vsnprintf(mVarArgBuffer.AsChar(), bufferSize, what, args);
+		mVarArgBuffer.AsChar()[bufferSize > 0 ? bufferSize - 1 : 0] = '\0';
 		va_end(args);
 
 		// log the message
@@ -266,7 +272,9 @@ void LogManager::LogInfo_Internal(const char* what, va_list args)
 	{
 		mVarArgBuffer.Clear();
 
-		vsprintf(mVarArgBuffer.AsChar(), what, args);
+		const uint32 bufferSize = mVarArgBuffer.GetMaxLength();
+		vsnprintf(mVarArgBuffer.AsChar(), bufferSize, what, args);
+		mVarArgBuffer.AsChar()[bufferSize > 0 ? bufferSize - 1 : 0] = '\0';
 		va_end(args);
 
 		// log the message
@@ -285,8 +293,10 @@ void LogManager::LogDetailedInfo_Internal(const char* what, va_list args)
 	if (CORE_LOGMANAGER.GetLogLevels() & LOGLEVEL_DETAILEDINFO)
 	{
 		mVarArgBuffer.Clear();
-		
-		vsprintf(mVarArgBuffer.AsChar(), what, args);
+
+		const uint32 bufferSize = mVarArgBuffer.GetMaxLength();
+		vsnprintf(mVarArgBuffer.AsChar(), bufferSize, what, args);
+		mVarArgBuffer.AsChar()[bufferSize > 0 ? bufferSize - 1 : 0] = '\0';
 		va_end(args);
 
 		// log the message
@@ -306,7 +316,9 @@ void LogManager::LogDebug_Internal(const char* what, va_list args)
 	{
 		mVarArgBuffer.Clear();
 
-		vsprintf(mVarArgBuffer.AsChar(), what, args);
+		const uint32 bufferSize = mVarArgBuffer.GetMaxLength();
+		vsnprintf(mVarArgBuffer.AsChar(), bufferSize, what, args);
+		mVarArgBuffer.AsChar()[bufferSize > 0 ? bufferSize - 1 : 0] = '\0';
 		va_end(args);
 
 		// log the message

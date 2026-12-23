@@ -70,6 +70,7 @@
         <file>Images/Icons/MinusBlue.png</file>
         <file>Images/Icons/SuccessBlue.png</file>
         <file>Images/Icons/Copy.png</file>
+        <file alias="Images/Icons/Paste.png">Images/Icons/Copy.png</file>
         <file>Images/Icons/Warning.png</file>
         <file>Images/Icons/Bug.png</file>
         <file>Images/Icons/StartSession.png</file>

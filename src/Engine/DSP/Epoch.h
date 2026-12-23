@@ -54,9 +54,9 @@ class ENGINE_API Epoch
 		uint32 GetLength() const													{ return mLength; }
 
 		// epoch position inside the channel
-		void SetPosition(uint32 index)												{ mPosition = index; }
+		void SetPosition(uint64 index)												{ mPosition = index; }
 		void SetPositionByOffset(uint32 offset);
-		uint32 GetPosition() const													{ return mPosition; }
+		uint64 GetPosition() const													{ return mPosition; }
 		
 		// zero padding
 		void SetZeroPaddingEnabled(bool enable)										{ mPaddingEnabled = enable; }

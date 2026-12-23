@@ -151,11 +151,19 @@ void IntegralNode::Processor::Update()
 
 	const double sampleRate = input->GetSampleRate();
 
+	// While the session is paused the samples are consumed but not integrated, so a score
+	// built on this node covers training time only and does not grow through a pause. The
+	// integral is still emitted, so downstream keeps its last running value.
+	const bool isFrozen = IsFrozen();
+
 	// integrate samples, considering sample time
 	uint32 numNewSamples = reader->GetNumNewSamples();
 	for (uint32 i = 0; i < numNewSamples; ++i)
 	{
-		mIntegral += reader->PopOldestSample<double>() / sampleRate;
+		if (sampleRate > 0 && isFrozen == false)
+			mIntegral += reader->PopOldestSample<double>() / sampleRate;
+		else
+			reader->PopOldestSample<double>(); // consume sample but don't integrate
 		output->AddSample(mIntegral);
 	}
 

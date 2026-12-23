@@ -398,14 +398,17 @@ void DeviceManager::RemoveDevice(Device* device)
 	// 3) unregister device from the osc message router
 	GetOscMessageRouter()->UnregisterReceiver(device);
 
-	// 5) remove the device from manager
+	// 5) capture device ID before deletion (for post-event)
+	const uint32 deviceId = device->GetDeviceID();
+
+	// 6) remove the device from manager
 	mDevices.Remove(index);
 
-	// 6) deallocate device
+	// 7) deallocate device
 	delete device;
 
-	// 7) fire post-events
-	EMIT_EVENT(OnDeviceRemoved(device));
+	// 8) fire post-events with device ID (device is now deleted)
+	EMIT_EVENT(OnDeviceRemoved(deviceId));
 
 	//String message;		message.Format("%s disconnected", name.AsChar() );
 	//String description; description.Format("The device '%s' has been disconnected.", name.AsChar() );

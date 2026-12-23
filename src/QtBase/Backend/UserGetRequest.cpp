@@ -16,7 +16,7 @@ UserGetRequest::UserGetRequest(const char* token, const char* userID) : Request(
 	SetDisplayText("Getting users ...");
 
 	// url
-	SetUrl(QString("/api/users/%1/get").arg(userID).toUtf8().data());
+	SetUrl(QString("users/%1/get").arg(userID).toUtf8().data());
 
 	// request method
 	SetRequestMethod( REQUESTMETHOD_GET );

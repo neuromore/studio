@@ -44,6 +44,9 @@ class ENGINE_API GraphImporter
 		static bool LoadFromFile(const char* filename, Graph* rootNode);
 		static bool LoadFromString(const char* jsonString, Graph* rootNode);
 
+		// load nodes and connections/transitions from a partial JSON item (for clipboard paste)
+		static bool LoadNodesAndConnections(const Core::Json& json, const Core::Json::Item& item, Graph* graph);
+
 	private:
 		// nodes
 		static bool LoadNode(const Core::Json& json, const Core::Json::Item& nodeItem, Graph* graph);

@@ -14,6 +14,8 @@
 #include <Core/LogManager.h>
 #include <EngineManager.h>
 #include <Graph/GraphExporter.h>
+#include "../Backend/ArchiveRequest.h"
+#include "../Backend/ArchiveResponse.h"
 #include "../Backend/FilesGetRequest.h"
 #include "../Backend/FilesGetResponse.h"
 #include "../Backend/FilesUpdateRequest.h"
@@ -131,6 +133,87 @@ void BackendFileSystem::DeleteFolder(const char* token, const String& folderId)
 
 		// 4. handle response
 		emit FolderDeleted();
+	});
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Archive & restore
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// pick the message to show for a failed archive or restore
+static String GetArchiveErrorMessage(ArchiveResponse& response, const char* fallbackMessage)
+{
+	// the backend writes meta.message to be shown, but it is missing when the reply
+	// itself was broken, so fall back to our own text in that case
+	String message = response.GetErrorMessage();
+	if (message.IsEmpty() == true)
+		message = fallbackMessage;
+
+	return message;
+}
+
+// send http request to the web services server
+void BackendFileSystem::ArchiveFolder(const char* token, const String& folderId)
+{
+	// make sure the folder id is set as we'll need that for the url
+	if (folderId.IsEmpty() == true)
+	{
+		BackendHelpers::ReportError( "BackendFileSystem::ArchiveFolder(): Cannot archive folder. Folder ID is empty." );
+		return;
+	}
+
+	// 1. construct /folders/{id}/archive request
+	ArchiveRequest request( token, folderId, ArchiveRequest::ITEMTYPE_FOLDER, ArchiveRequest::OPERATION_ARCHIVE );
+
+	// 2. process request and connect to the reply
+	QNetworkReply* reply = GetBackendInterface()->GetNetworkAccessManager()->ProcessRequest( request );
+	connect(reply, &QNetworkReply::finished, this, [reply, this]()
+	{
+		QNetworkReply* networkReply = qobject_cast<QNetworkReply*>( sender() );
+
+		// 3. construct and parse response
+		ArchiveResponse response(networkReply);
+		if (response.HasError() == true)
+		{
+			emit ArchiveOperationFailed( GetArchiveErrorMessage(response, "Could not archive the folder.") );
+			return;
+		}
+
+		// 4. handle response
+		emit FolderArchived( response.GetNumChangedItems() );
+	});
+}
+
+
+// send http request to the web services server
+void BackendFileSystem::RestoreFolder(const char* token, const String& folderId)
+{
+	// make sure the folder id is set as we'll need that for the url
+	if (folderId.IsEmpty() == true)
+	{
+		BackendHelpers::ReportError( "BackendFileSystem::RestoreFolder(): Cannot restore folder. Folder ID is empty." );
+		return;
+	}
+
+	// 1. construct /folders/{id}/restore request
+	ArchiveRequest request( token, folderId, ArchiveRequest::ITEMTYPE_FOLDER, ArchiveRequest::OPERATION_RESTORE );
+
+	// 2. process request and connect to the reply
+	QNetworkReply* reply = GetBackendInterface()->GetNetworkAccessManager()->ProcessRequest( request );
+	connect(reply, &QNetworkReply::finished, this, [reply, this]()
+	{
+		QNetworkReply* networkReply = qobject_cast<QNetworkReply*>( sender() );
+
+		// 3. construct and parse response
+		ArchiveResponse response(networkReply);
+		if (response.HasError() == true)
+		{
+			emit ArchiveOperationFailed( GetArchiveErrorMessage(response, "Could not restore the folder.") );
+			return;
+		}
+
+		// 4. handle response
+		emit FolderRestored( response.GetNumChangedItems() );
 	});
 }
 
@@ -280,5 +363,74 @@ void BackendFileSystem::DeleteFile(const char* token, const String& fileId)
 
 		// 4. handle response
 		emit FileDeleted();
+	});
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Archive & restore file
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// send http request to the web services server
+void BackendFileSystem::ArchiveFile(const char* token, const String& fileId)
+{
+	// make sure the file id is set as we'll need that for the url
+	if (fileId.IsEmpty() == true)
+	{
+		BackendHelpers::ReportError( "BackendFileSystem::ArchiveFile(): Cannot archive file. File ID is empty." );
+		return;
+	}
+
+	// 1. construct /files/{id}/archive request
+	ArchiveRequest request( token, fileId, ArchiveRequest::ITEMTYPE_FILE, ArchiveRequest::OPERATION_ARCHIVE );
+
+	// 2. process request and connect to the reply
+	QNetworkReply* reply = GetBackendInterface()->GetNetworkAccessManager()->ProcessRequest( request );
+	connect(reply, &QNetworkReply::finished, this, [reply, this]()
+	{
+		QNetworkReply* networkReply = qobject_cast<QNetworkReply*>( sender() );
+
+		// 3. construct and parse response
+		ArchiveResponse response(networkReply);
+		if (response.HasError() == true)
+		{
+			emit ArchiveOperationFailed( GetArchiveErrorMessage(response, "Could not archive the file.") );
+			return;
+		}
+
+		// 4. handle response
+		emit FileArchived( response.GetNumChangedItems() );
+	});
+}
+
+
+// send http request to the web services server
+void BackendFileSystem::RestoreFile(const char* token, const String& fileId)
+{
+	// make sure the file id is set as we'll need that for the url
+	if (fileId.IsEmpty() == true)
+	{
+		BackendHelpers::ReportError( "BackendFileSystem::RestoreFile(): Cannot restore file. File ID is empty." );
+		return;
+	}
+
+	// 1. construct /files/{id}/restore request
+	ArchiveRequest request( token, fileId, ArchiveRequest::ITEMTYPE_FILE, ArchiveRequest::OPERATION_RESTORE );
+
+	// 2. process request and connect to the reply
+	QNetworkReply* reply = GetBackendInterface()->GetNetworkAccessManager()->ProcessRequest( request );
+	connect(reply, &QNetworkReply::finished, this, [reply, this]()
+	{
+		QNetworkReply* networkReply = qobject_cast<QNetworkReply*>( sender() );
+
+		// 3. construct and parse response
+		ArchiveResponse response(networkReply);
+		if (response.HasError() == true)
+		{
+			emit ArchiveOperationFailed( GetArchiveErrorMessage(response, "Could not restore the file.") );
+			return;
+		}
+
+		// 4. handle response
+		emit FileRestored( response.GetNumChangedItems() );
 	});
 }

@@ -410,7 +410,19 @@ void ParameterNode::UpdateSensors()
 
 void ParameterNode::SetValue(double value, uint32 channelIndex)
 {
-	CORE_ASSERT(channelIndex < mValues.Size());
+	if (channelIndex >= mValues.Size())
+	{
+		uint32 nc = GetInt32Attribute(ATTRIB_NUMCHANNELS);
+		if (nc < channelIndex + 1)
+			nc = channelIndex + 1;
+		if (nc < 1)
+			nc = 1;
+		const uint32 oldSize = mValues.Size();
+		mValues.Resize(nc);
+		const double def = GetFloatAttribute(ATTRIB_DEFAULTVALUE);
+		for (uint32 i = oldSize; i < nc; ++i)
+			mValues[i] = def;
+	}
 
 	if (channelIndex >= mValues.Size())
 		return;
@@ -433,9 +445,23 @@ double ParameterNode::GetValue(uint32 channelIndex) const
 
 void ParameterNode::SetValue(double value)
 {
-	const uint32 numChannels = mValues.Size();
-	for (uint32 i=0; i<numChannels; ++i)
-		mValues[i] = value;
+	// mValues can be empty when sensors were never created (graph not Started) or after
+	// OnAttributesChanged resized to match numChannels==0. UI still needs to store edits.
+	if (mValues.Size() == 0)
+	{
+		uint32 nc = GetInt32Attribute(ATTRIB_NUMCHANNELS);
+		if (nc < 1)
+			nc = 1;
+		mValues.Resize(nc);
+		for (uint32 i = 0; i < nc; ++i)
+			mValues[i] = value;
+	}
+	else
+	{
+		const uint32 numChannels = mValues.Size();
+		for (uint32 i = 0; i < numChannels; ++i)
+			mValues[i] = value;
+	}
 
 	UpdateNames();
 }

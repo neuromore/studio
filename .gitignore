@@ -2,6 +2,9 @@
 /build/vs/lib
 /build/vs/obj
 /build/vs/.vs
+/build/make/bin
+/build/make/lib
+/build/make/obj
 .vs/
 .vscode/
 /deps/build/vs/bin
@@ -16,3 +19,12 @@
 
 .DS_Store
 build/vs/enc_temp_folder/
+
+# Prebuilt binaries and executables
+*.exe
+*.dylib
+deps/prebuilt/
+
+# Visualization binaries
+visualizations/**/Frameworks/
+visualizations/**/*.exe

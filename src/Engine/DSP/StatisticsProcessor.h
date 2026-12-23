@@ -109,6 +109,9 @@ class ENGINE_API StatisticsProcessor : public ChannelProcessor
 
 		// temporary array for things like sorting
 		Core::Array<double>		mTempArray;
+
+		// last statistic calculated while the session was running, re-emitted while paused
+		double					mLastStatisticValue = 0.0;
 };
 
 

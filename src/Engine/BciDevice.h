@@ -77,6 +77,13 @@ class ENGINE_API BciDevice : public Device
 		virtual bool HasImpedanceTestMode() const							{ return false; }
 		virtual double GetImpedance(uint32 neuroSensorIndex)				{ return 0.0; }
 
+		// Whether GetImpedance() returns something the device actually measured. The
+		// default implementation above is a constant 0.0, and 0.0 is also what a perfect
+		// contact reads, so without this a device that reports contact quality but no
+		// impedance (Emotiv, Muse, NeuroSky) would show a fabricated perfect reading on
+		// every electrode. Override it alongside GetImpedance(), not on its own.
+		virtual bool HasImpedanceMeasurement() const						{ return false; }
+
 	protected:
 		Core::Array<Sensor*>					mNeuroSensors;		// neurosensor = EEG electrode
 		Core::Array<EEGElectrodes::Electrode>	mElectrodes;		// electrode positions for the neuro sensors

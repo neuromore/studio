@@ -26,6 +26,7 @@
 
 // include the required headers
 #include "ExperienceWizardWindow.h"
+#include "../Plugins/Parameter/ParametersWidget.h"
 #include <Backend/FileHierarchyGetRequest.h>
 #include <Backend/FileHierarchyGetResponse.h>
 #include <Backend/FilesGetRequest.h>
@@ -33,12 +34,28 @@
 #include <Backend/FilesCreateRequest.h>
 #include <Backend/FilesCreateResponse.h>
 #include <Engine/Devices/eemagine/eemagineNodes.h>
+#include <Graph/ParameterNode.h>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QRegularExpression>
+#include <QVBoxLayout>
 
 #define COLUMN_IDX_TYPE 0
 #define COLUMN_IDX_NAME 1
 #define COLUMN_IDX_EDIT 2
 
 using namespace Core;
+
+namespace
+{
+   // Single definition of the feedback channel slot token, shared by slot collection and
+   // renaming so that the two can never drift apart. Matches "Channel 1" and "Ch 1" as a
+   // whole word, with any run of whitespace between the word and the number.
+   QRegularExpression FeedbackChannelSlotPattern()
+   {
+      return QRegularExpression(R"(\b(?:Channel|Ch)\s+(\d+)\b)", QRegularExpression::CaseInsensitiveOption);
+   }
+}
 
 // constructor
 ExperienceWizardWindow::ExperienceWizardWindow(const User& user, QWidget* parent) :
@@ -68,13 +85,17 @@ ExperienceWizardWindow::ExperienceWizardWindow(const User& user, QWidget* parent
    mHeaderType("Type"),
    mHeaderName("Name"),
    mHeaderEdit("Edit"),
+   mChannelNamesGroup(nullptr),
+   mChannelNamesLayout(nullptr),
+   mParametersHost(nullptr),
+   mParametersWidget(nullptr),
    mCreateButton("Create")
 {
    // set the window title
    setWindowTitle("Experience Wizard");
    setWindowIcon(GetQtBaseManager()->FindIcon("Images/Icons/Users.png"));
-   setMinimumWidth(600);
-   setMinimumHeight(550);
+   setMinimumWidth(640);
+   setMinimumHeight(650);
    setModal(true);
    setWindowModality(Qt::ApplicationModal);
 
@@ -195,6 +216,23 @@ ExperienceWizardWindow::ExperienceWizardWindow(const User& user, QWidget* parent
    mTableWidget.setFocusPolicy(Qt::NoFocus);
    mTableWidget.setAlternatingRowColors(false);
    mTableWidget.setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+
+   /////////////////////////////////////////////////
+   // channel display names (logical slots 1-4, for feedback labels)
+
+   mChannelNamesGroup = new QGroupBox("Channel display names", this);
+   mChannelNamesLayout = new QFormLayout(mChannelNamesGroup);
+   mChannelNamesGroup->setVisible(false);
+   mMainLayout.addWidget(mChannelNamesGroup);
+
+   /////////////////////////////////////////////////
+   // classifier parameters (same controls as Parameters window)
+
+   mParametersHost = new QWidget(this);
+   QVBoxLayout* parametersHostLayout = new QVBoxLayout(mParametersHost);
+   parametersHostLayout->setContentsMargins(0, 0, 0, 0);
+   mParametersHost->setVisible(false);
+   mMainLayout.addWidget(mParametersHost);
 
    /////////////////////////////////////////////////
    // create button
@@ -356,6 +394,8 @@ void ExperienceWizardWindow::OnClassifierSelectIndexChanged(int index)
       // set ui from nodes/data
       SyncUi();
       SyncCreateButton();
+      RebuildParametersSection();
+      RebuildChannelNameFieldsFromFeedbackNodes();
    });
 }
 
@@ -379,6 +419,13 @@ void ExperienceWizardWindow::OnCreateClicked()
    
    // make sure data is consistent with ui
    SyncNodes();
+
+   if (mParametersWidget)
+      mParametersWidget->CommitParameterValues();
+
+   SyncParameterValueAttributesForSettings();
+
+   ApplyCustomFeedbackNamesToGraph();
 
    // Experience Generation
 
@@ -668,7 +715,11 @@ void ExperienceWizardWindow::SyncUi()
       QHBoxLayout* lblLayout = new QHBoxLayout();
       QWidget* lblWidget = new QWidget();
 
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+      lblIcon->setFixedSize(42, 42);
+#else
       lblIcon->setFixedSize(64, 64);
+#endif
       lblIcon->setScaledContents(true);
       lblLayout->setAlignment(Qt::AlignCenter);
       lblLayout->addWidget(lblIcon);
@@ -802,20 +853,28 @@ void ExperienceWizardWindow::ReadChannelSelectorRow(int idx)
 {
    Node*        n = mQuickConfigNodes.GetItem((uint32_t)idx);
    QWidget*     w = mTableWidget.cellWidget(idx, COLUMN_IDX_EDIT);
+   if (!w)
+      return;
    QListWidget* l = w->findChild<QListWidget*>("List");
+   if (!l)
+      return;
    uint32_t     a = n->FindAttributeIndexByInternalName("channels");
-   
+
    Core::String s;
-   
+
    // build channels attribute string from ui elements
    const uint32 numItems = l->count();
    for (uint32 j = 0; j < numItems; j++)
    {
       // find widgets
       QListWidgetItem* lwi = l->item(j);
-      QWidget* w = l->itemWidget(lwi);
-      QLabel* c = w->findChild<QLabel*>("Channel");
-      QLabel* b = w->findChild<QLabel*>("Band");
+      QWidget* itemWidget = l->itemWidget(lwi);
+      if (!itemWidget)
+         continue;
+      QLabel* c = itemWidget->findChild<QLabel*>("Channel");
+      QLabel* b = itemWidget->findChild<QLabel*>("Band");
+      if (!c || !b)
+         continue;
 
       // build string
       s += b->text().toLocal8Bit().data();
@@ -835,7 +894,7 @@ void ExperienceWizardWindow::ReadChannelSelectorRow(int idx)
    // set node channels attribute value
    if (!n->GetAttributeValue(a)->InitFromString(s))
    {
-      // TODO: something failed
+      LogWarning("ExperienceWizardWindow: Failed to initialize channels attribute from string");
    }
 }
 
@@ -1089,4 +1148,191 @@ void ExperienceWizardWindow::OnChannelSelectorListItemDelete()
 
    // update nodes from ui
    SyncNodes();
+}
+
+void ExperienceWizardWindow::RebuildParametersSection()
+{
+   if (mParametersWidget)
+   {
+      delete mParametersWidget;
+      mParametersWidget = nullptr;
+   }
+
+   QVBoxLayout* hostLayout = qobject_cast<QVBoxLayout*>(mParametersHost->layout());
+   if (!mClassifier || hostLayout == nullptr)
+   {
+      mParametersHost->setVisible(false);
+      return;
+   }
+
+   mParametersWidget = new ParametersWidget(mParametersHost, mClassifier);
+   hostLayout->addWidget(mParametersWidget);
+   mParametersHost->setVisible(true);
+}
+
+void ExperienceWizardWindow::CollectConfigurableFeedbackChannelSlots(Core::Array<uint32>& outSlots) const
+{
+   outSlots.Clear();
+   if (!mClassifier)
+      return;
+
+   const QRegularExpression slotPattern = FeedbackChannelSlotPattern();
+   const uint32 numNodes = mClassifier->GetNumNodes();
+   for (uint32 i = 0; i < numNodes; i++)
+   {
+      const Node* node = mClassifier->GetNode(i);
+      if (!node || !node->HasAttributeWithInternalName("outputName") || !node->HasAttributeWithInternalName("customName"))
+         continue;
+
+      const QString name = QString::fromUtf8(node->GetName());
+      QRegularExpressionMatchIterator it = slotPattern.globalMatch(name);
+      while (it.hasNext())
+      {
+         const QRegularExpressionMatch m = it.next();
+         bool ok = false;
+         const int slot = m.captured(1).toInt(&ok);
+         if (!ok || slot <= 0)
+            continue;
+
+         const uint32 uslot = (uint32)slot;
+         if (!outSlots.Contains(uslot))
+            outSlots.Add(uslot);
+      }
+   }
+
+   // Keep a stable ascending order in the UI.
+   const uint32 n = outSlots.Size();
+   for (uint32 i = 0; i < n; i++)
+      for (uint32 j = i + 1; j < n; j++)
+         if (outSlots[j] < outSlots[i])
+         {
+            const uint32 tmp = outSlots[i];
+            outSlots[i] = outSlots[j];
+            outSlots[j] = tmp;
+         }
+}
+
+void ExperienceWizardWindow::RebuildChannelNameFieldsFromFeedbackNodes()
+{
+   // snapshot previous values to preserve user edits when classifier reloads
+   QHash<uint32, QString> previousTexts;
+   for (auto it = mChannelNameEdits.constBegin(); it != mChannelNameEdits.constEnd(); ++it)
+      if (it.value() != nullptr)
+         previousTexts.insert(it.key(), it.value()->text());
+
+   // clear existing dynamic rows
+   while (mChannelNamesLayout && mChannelNamesLayout->rowCount() > 0)
+      mChannelNamesLayout->removeRow(0);
+   mChannelNameEdits.clear();
+   mChannelNameSlots.Clear();
+
+   CollectConfigurableFeedbackChannelSlots(mChannelNameSlots);
+   const uint32 numSlots = mChannelNameSlots.Size();
+   for (uint32 i = 0; i < numSlots; i++)
+   {
+      const uint32 slot = mChannelNameSlots[i];
+      QLineEdit* edit = new QLineEdit(mChannelNamesGroup);
+      edit->setText(previousTexts.contains(slot) ? previousTexts.value(slot) : QString("Channel %1").arg(slot));
+      mChannelNamesLayout->addRow(QString("Channel %1").arg(slot), edit);
+      mChannelNameEdits.insert(slot, edit);
+   }
+
+   mChannelNamesGroup->setVisible(numSlots > 0);
+}
+
+void ExperienceWizardWindow::SyncParameterValueAttributesForSettings()
+{
+   if (!mClassifier)
+      return;
+
+   const uint32 numParams = mClassifier->GetNumParameterNodes();
+   for (uint32 i = 0; i < numParams; i++)
+   {
+      ParameterNode* pn = mClassifier->GetParameterNode(i);
+      const uint32 idx = pn->FindAttributeIndexByInternalName("value");
+      if (idx == CORE_INVALIDINDEX32)
+         continue;
+
+      Core::Attribute* attr = pn->GetAttributeValue(idx);
+      if (attr == nullptr || attr->GetType() != AttributeFloat::TYPE_ID)
+         continue;
+
+      // Do not use ParameterNode::GetNumChannels() here — it returns the sensor count, which
+      // is zero until the graph is Started. The wizard never runs Start().
+      // Parameter widgets call SetValue() (runtime mValues); copy into the graph "value" attribute
+      // so CreateSettings(changesOnly) serializes it via mChangedAttributes.
+      const double v = pn->GetValue(0);
+
+      static_cast<AttributeFloat*>(attr)->SetValue(v);
+      pn->OnAttributeChanged(attr);
+   }
+}
+
+void ExperienceWizardWindow::ApplyCustomFeedbackNamesToGraph()
+{
+   if (!mClassifier)
+      return;
+
+   QHash<uint32, QString> slotNames;
+   for (uint32 i = 0; i < mChannelNameSlots.Size(); i++)
+   {
+      const uint32 slot = mChannelNameSlots[i];
+      QLineEdit* edit = mChannelNameEdits.value(slot, nullptr);
+      QString label = edit ? edit->text().trimmed() : "";
+      if (label.isEmpty())
+         label = QString("Channel %1").arg(slot);
+      slotNames.insert(slot, label);
+   }
+
+   const uint32 numNodes = mClassifier->GetNumNodes();
+   for (uint32 ni = 0; ni < numNodes; ni++)
+   {
+      Node* n = mClassifier->GetNode(ni);
+      if (!n->HasAttributeWithInternalName("outputName") || !n->HasAttributeWithInternalName("customName"))
+         continue;
+
+      const QString orig = QString::fromUtf8(n->GetName());
+
+      // Rewrite the name in a single left to right pass over the original string, using the
+      // same pattern that produced the input fields. Each slot token is looked up once and
+      // replaced by its label, and because the result is built up separately the substituted
+      // text is never re-examined. Applying one replace() per slot to an accumulating string
+      // would let a label such as "Channel 2" typed into the slot 1 field be matched again by
+      // the slot 2 pass, which made the outcome depend on QHash iteration order.
+      const QRegularExpression slotPattern = FeedbackChannelSlotPattern();
+
+      QString newName;
+      int copiedUpTo = 0;
+      bool matchesPattern = false;
+
+      QRegularExpressionMatchIterator it = slotPattern.globalMatch(orig);
+      while (it.hasNext())
+      {
+         const QRegularExpressionMatch m = it.next();
+         bool ok = false;
+         const int slot = m.captured(1).toInt(&ok);
+         if (!ok || slot <= 0)
+            continue;
+
+         // only rename slots the wizard actually offers a field for
+         const QString label = slotNames.value((uint32)slot);
+         if (label.isEmpty())
+            continue;
+
+         newName += orig.mid(copiedUpTo, m.capturedStart() - copiedUpTo);
+         newName += label;
+         copiedUpTo = m.capturedEnd();
+         matchesPattern = true;
+      }
+
+      if (!matchesPattern)
+         continue;
+
+      newName += orig.mid(copiedUpTo);
+
+      n->SetName(newName.toUtf8().constData());
+      n->SetInt32Attribute("outputName", 2);
+      n->SetStringAttribute("customName", newName.toUtf8().constData());
+      n->OnAttributesChanged();
+   }
 }

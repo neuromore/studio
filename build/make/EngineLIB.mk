@@ -2,9 +2,16 @@
 include ../../deps/build/make/platforms/detect-host.mk
 
 NAME       = EngineLIB
+
+# Initialize BRANDING early (needed for OBJDIR)
+BRANDING_EXPLICIT := $(BRANDING)
+ifeq ($(BRANDING),)
+BRANDING = neuromore
+endif
+
 INCDIR     = ../../deps/include/
 SRCDIR     = ../../src/$(NAME)
-OBJDIR    := $(OBJDIR)/$(NAME)
+OBJDIR    := $(OBJDIR)/$(NAME)-$(BRANDING)
 LIBDIRDEP  = ../../deps/build/make/$(LIBDIR)
 LIBDIRPRE  = ../../deps/prebuilt/$(TARGET_OS)/$(TARGET_ARCH)
 DEFINES   := $(DEFINES) \
@@ -24,6 +31,12 @@ CXXFLAGS  := $(CXXFLAGS) \
              -std=c++17
 LINKFLAGS := $(LINKFLAGS) -shared
 LINKPATH  := $(LINKPATH)
+OBJS       = main.o
+
+################################################################################################
+# BRANDINGS
+# Note: BRANDING and BRANDING_EXPLICIT are initialized earlier (before OBJDIR)
+
 LINKLIBS  := $(LINKLIBS) \
              $(LIBDIRDEP)/stk$(SUFFIX)$(EXTLIB) \
              $(LIBDIRDEP)/brainflow$(SUFFIX)$(EXTLIB) \
@@ -32,8 +45,10 @@ LINKLIBS  := $(LINKLIBS) \
              $(LIBDIRDEP)/oscpack$(SUFFIX)$(EXTLIB) \
              $(LIBDIRDEP)/kissfft$(SUFFIX)$(EXTLIB) \
              $(LIBDIRDEP)/zlib$(SUFFIX)$(EXTLIB) \
-             $(LIBDIR)/Engine$(SUFFIX)$(EXTLIB)
-OBJS       = main.o
+             $(LIBDIR)/Engine-$(BRANDING)$(SUFFIX)$(EXTLIB)
+
+################################################################################################
+# CPU
 
 ifeq ($(TARGET_ARCH),x86)
 DEFINES   := $(DEFINES) -DNEUROMORE_ARCHITECTURE_X86
@@ -79,7 +94,7 @@ INCLUDES  := $(INCLUDES)
 CXXFLAGS  := $(CXXFLAGS)
 LINKFLAGS := $(LINKFLAGS) \
              -dynamiclib \
-             -install_name @rpath/$(NAME)$(EXTDLL)
+             -install_name @rpath/$(NAME)-$(BRANDING)$(EXTDLL)
 LINKLIBS  := $(LINKLIBS)
 ifeq ($(TARGET_ARCH),x86)
 DEFINES   := $(DEFINES)
@@ -139,7 +154,7 @@ DEFINES   := $(DEFINES) -DNEUROMORE_PLATFORM_IOS
 CXXFLAGS  := $(CXXFLAGS)
 LINKFLAGS := $(LINKFLAGS) \
              -dynamiclib \
-             -install_name @rpath/$(NAME)$(EXTDLL)
+             -install_name @rpath/$(NAME)-$(BRANDING)$(EXTDLL)
 LINKLIBS  := $(LINKLIBS)
 ifeq ($(TARGET_ARCH),x86)
 DEFINES   := $(DEFINES)
@@ -160,21 +175,31 @@ JOBJS := $(patsubst %,$(OBJDIR)/%,$(JOBJS))
 
 $(OBJDIR)/neuromoreEngine.o:
 	@echo [CXX] $(OBJDIR)/neuromoreEngine.o
+	@$(call mkdir,$(OBJDIR))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) \
 	  -c ../../src/Engine/neuromoreEngine.cpp \
 	  -o $(OBJDIR)/neuromoreEngine.o
 
 $(OBJDIR)/%.o:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -c $(@:$(OBJDIR)%.o=$(SRCDIR)%.cpp) -o $@
 
 .DEFAULT_GOAL := build
 
 build: $(OBJDIR)/neuromoreEngine.o $(OBJS)
-	@echo [LNK] $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTDLL)
-	$(LINK) $(LINKFLAGS) $(LINKPATH) $(OBJDIR)/neuromoreEngine.o $(OBJS) $(LINKLIBS) -o $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTDLL)
+	@echo [LNK] $(LIBDIR)/$(NAME)-$(BRANDING)$(SUFFIX)$(EXTDLL)
+	@$(call mkdir,$(LIBDIR))
+	$(LINK) $(LINKFLAGS) $(LINKPATH) $(OBJDIR)/neuromoreEngine.o $(OBJS) $(LINKLIBS) -o $(LIBDIR)/$(NAME)-$(BRANDING)$(SUFFIX)$(EXTDLL)
 
 clean:
 	-$(call deletefiles,$(OBJDIR),*.o)
-	-$(call deletefiles,$(LIBDIR),$(NAME)$(SUFFIX)$(EXTDLL))
-	-$(call deletefiles,$(LIBDIR),$(NAME)$(SUFFIX)$(EXTPDB))
+ifeq ($(BRANDING_EXPLICIT),)
+	@echo [CLN] All brandings
+	-$(call deletefiles,$(LIBDIR),$(NAME)-neuromore$(SUFFIX)$(EXTDLL))
+	-$(call deletefiles,$(LIBDIR),$(NAME)-neuromore$(SUFFIX)$(EXTPDB))
+else
+	@echo [CLN] $(BRANDING) branding only
+	-$(call deletefiles,$(LIBDIR),$(NAME)-$(BRANDING)$(SUFFIX)$(EXTDLL))
+	-$(call deletefiles,$(LIBDIR),$(NAME)-$(BRANDING)$(SUFFIX)$(EXTPDB))
+endif

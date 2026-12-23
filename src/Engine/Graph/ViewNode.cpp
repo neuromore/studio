@@ -38,6 +38,11 @@ ViewNode::ViewNode(Graph* graph) : SPNode(graph)
 	// max view duration
 	mViewDuration = VIEWDURATION;
 	mMaxViewDuration = VIEWDURATIONMAX; // same as in plugin
+
+	// Initialize member variables to prevent undefined behavior
+	mFixedLengthDuration = -1.0;  // -1.0 indicates no fixed length (use mViewDuration)
+	mEnableValue = true;          // enabled by default
+	mPrevEnableValue = true;
 }
 
 
@@ -130,6 +135,7 @@ void ViewNode::Update(const Time& elapsed, const Time& delta)
 	SPNode::Update(elapsed, delta);
 
 	// get the enable value
+	mPrevEnableValue = mEnableValue;
 	InputPort& enablePort = GetInputPort(INPUTPORT_ENABLE);
 	if (enablePort.HasConnection() == false)
 	{

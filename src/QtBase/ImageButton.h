@@ -12,7 +12,12 @@
 #include <QPushButton>
 
 
+// Smaller button size on Windows to compensate for Qt DPI scaling
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+#define IMAGEBUTTONSIZE_BIG 42
+#else
 #define IMAGEBUTTONSIZE_BIG 64
+#endif
 
 class QTBASE_API ImageButton : public QPushButton
 {

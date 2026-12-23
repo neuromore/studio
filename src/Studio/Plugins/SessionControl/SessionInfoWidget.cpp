@@ -44,7 +44,11 @@ SessionInfoWidget::SessionInfoWidget(QWidget* parent) : QWidget(parent)
 	setLayout(mGridLayout);
 
 	// load icons
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	const uint32 iconSize = 10;
+#else
 	const uint32 iconSize = 15;
+#endif
 	mIcons.Resize(NUM_TYPES);
 	mIcons[TYPE_INFO]	 = QPixmap(":/Images/Icons/Info.png").scaled(iconSize, iconSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 	mIcons[TYPE_WARNING] = QPixmap(":/Images/Icons/Warning.png").scaled(iconSize, iconSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);

@@ -336,9 +336,10 @@ void SpectrogramSurfacePlugin::SurfaceDataProxy::Update()
 				row->resize(mNumBins);
 			}
 
-			// FIXME use actual number number of bins of input spectrum (accesses out of bounds in spectrum->GetBin(f) when using layout F5 and increasing FFT order.
-			// note: has maybe something to do with input reader changes of FFT processor? not sure.
-			const uint32 numBins = Min(spectrum->GetNumBins(), mNumBins); // was: numBins = mNumBins
+			// Always use spectrum->GetNumBins() as the authoritative limit to prevent OOB access
+			// when FFT order changes at runtime (e.g. layout F5 with increasing FFT order)
+			const uint32 spectrumBins = spectrum->GetNumBins();
+			const uint32 numBins = Min(spectrumBins, mNumBins);
 
 			// convert to dezibel or not? (we do not want this to be in the most inner loop)
 			if (mConvertToDezibel == true)
@@ -346,6 +347,7 @@ void SpectrogramSurfacePlugin::SurfaceDataProxy::Update()
 				// copy over band magnitude values and min/max values
 				for (uint32 f = 0; f < numBins; f++)
 				{
+					if (f >= spectrumBins) break;
 					const double value = spectrum->GetFrequencyDecibels(spectrum->GetBin(f));
 					const double time = spectrum->GetTime();
 					(*row)[f].setPosition(QVector3D(spectrum->CalcFrequency(f), value, time));
@@ -357,6 +359,7 @@ void SpectrogramSurfacePlugin::SurfaceDataProxy::Update()
 				// copy over band magnitude values and min/max values
 				for (uint32 f = 0; f < numBins; f++)
 				{
+					if (f >= spectrumBins) break;
 					const double value = spectrum->GetBin(f);
 					const double time = spectrum->GetTime();
 					(*row)[f].setPosition(QVector3D(spectrum->CalcFrequency(f), value, time));

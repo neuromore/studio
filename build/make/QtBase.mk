@@ -2,6 +2,13 @@
 include ../../deps/build/make/platforms/detect-host.mk
 
 NAME       = QtBase
+
+# Initialize BRANDING early (needed for OBJDIR)
+BRANDING_EXPLICIT := $(BRANDING)
+ifeq ($(BRANDING),)
+BRANDING = neuromore
+endif
+
 INCDIR     = ../../deps/include
 SRCDIR     = ../../src/$(NAME)
 SRCDIRPRIV = ../../priv/src/$(NAME)
@@ -9,7 +16,7 @@ INCDIRQT   = $(SRCDIR)
 MOCDIR     = $(SRCDIR)/.moc
 RCCDIR     = $(SRCDIR)/.rcc
 UICDIR     = $(SRCDIR)/.uic
-OBJDIR    := $(OBJDIR)/$(NAME)
+OBJDIR    := $(OBJDIR)/$(NAME)-$(BRANDING)
 QTMOC     := "../../deps/build/make/$(QTMOC)" --no-notes
 QTRCC     := "../../deps/build/make/$(QTRCC)"
 QTUIC     := "../../deps/build/make/$(QTUIC)"
@@ -120,6 +127,8 @@ OBJS       = AttributeWidgets/AttributeSetGridWidget.o \
              Audio/MediaContent.o \
              Audio/TonePlayer.o \
              AutoUpdate/AutoUpdate.o \
+             Backend/ArchiveRequest.o \
+             Backend/ArchiveResponse.o \
              Backend/BackendFileSystem.o \
              Backend/BackendHelpers.o \
              Backend/BackendInterface.o \
@@ -224,10 +233,10 @@ OBJSPRIV   =
 
 ################################################################################################
 # BRANDINGS
+# Note: BRANDING and BRANDING_EXPLICIT are initialized earlier (before OBJDIR)
 
-ifeq ($(BRANDING),)
-BRANDING = neuromore
-endif
+# Branding-specific output name, e.g. QtBase-neuromore
+OUTNAME = $(NAME)-$(BRANDING)
 
 ifeq ($(BRANDING),neuromore)
 DEFINES   := $(DEFINES)
@@ -425,6 +434,7 @@ endif
 
 pch:
 	@echo [PCH] $(OBJDIR)/$(PCH).pch
+	@$(call mkdir,$(OBJDIR))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -x c++-header -c $(SRCDIR)/$(PCH).h -o $(OBJDIR)/$(PCH).pch
 
 ################################################################################################
@@ -452,6 +462,7 @@ $(MOCDIR)/%.mocmm:
 
 $(OBJDIR)/%.omoc:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)/%.omoc=$(MOCDIR)/moc_$(@F:.omoc=.cpp)) -o $@
 
 $(OBJDIR)/%.omocmm:
@@ -475,6 +486,7 @@ $(RCCDIR)/%.cppp:
 
 $(OBJDIR)/%.orcc:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -c $(@:$(OBJDIR)/%.orcc=$(RCCDIR)/qrc_$(@F:.orcc=.cpp)) -o $@
 
 ################################################################################################
@@ -493,14 +505,17 @@ OBJS := $(patsubst %,$(OBJDIR)/%,$(OBJS))
 
 $(OBJDIR)/%.o:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.o=$(SRCDIR)%.cpp) -o $@
 
 $(OBJDIR)/%.oc:
 	@echo [CC]  $@
+	@$(call mkdir,$(dir $@))
 	$(CC) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.oc=$(SRCDIR)%.c) -o $@
 
 $(OBJDIR)/%.omm:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.omm=$(SRCDIR)%.mm) -o $@
 
 ################################################################################################
@@ -510,14 +525,17 @@ OBJSPRIV := $(patsubst %,$(OBJDIR)/%,$(OBJSPRIV))
 
 $(OBJDIR)/%.op:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.op=$(SRCDIRPRIV)%.cpp) -o $@
 
 $(OBJDIR)/%.ocp:
 	@echo [CC]  $@
+	@$(call mkdir,$(dir $@))
 	$(CC) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.ocp=$(SRCDIRPRIV)%.c) -o $@
 
 $(OBJDIR)/%.ommp:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.ommp=$(SRCDIRPRIV)%.mm) -o $@
 
 ################################################################################################
@@ -534,10 +552,12 @@ OBLS := $(OBJS) $(OBJSPRIV) $(MOCO) $(RCCO)
 $(OBLS) : $(PRES)
 
 build: pch $(PRES) $(OBLS)
-	@echo [AR]  $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTLIB)
-	$(AR) $(ARFLAGS) $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTLIB) $(OBLS)
+	@echo [AR]  $(LIBDIR)/$(OUTNAME)$(SUFFIX)$(EXTLIB)
+	@$(call mkdir,$(LIBDIR))
+	$(AR) $(ARFLAGS) $(LIBDIR)/$(OUTNAME)$(SUFFIX)$(EXTLIB) $(OBLS)
 
 clean:
+	@echo [CLN] $(NAME)
 	-$(call deletefiles,$(MOCDIR),*.cpp)
 	-$(call deletefiles,$(MOCDIR),*.moc)
 	-$(call deletefiles,$(MOCDIR),*.mocmm)
@@ -553,4 +573,10 @@ clean:
 	-$(call deletefiles,$(OBJDIR),*.ommp)
 	-$(call deletefiles,$(OBJDIR),*.omoc)
 	-$(call deletefiles,$(OBJDIR),*.orcc)
-	-$(call deletefiles,$(LIBDIR),$(NAME)$(SUFFIX)$(EXTLIB))
+ifeq ($(BRANDING_EXPLICIT),)
+	@echo [CLN] All brandings
+	-$(call deletefiles,$(LIBDIR),$(NAME)-neuromore$(SUFFIX)$(EXTLIB))
+else
+	@echo [CLN] $(BRANDING) branding only
+	-$(call deletefiles,$(LIBDIR),$(OUTNAME)$(SUFFIX)$(EXTLIB))
+endif

@@ -20,6 +20,8 @@
 #include <QTextStream>
 #include <QDesktopWidget>
 #include <QStandardPaths>
+#include <QScreen>
+#include <QGuiApplication>
 #include <Core/LogManager.h>
 #include <EngineManager.h>
 
@@ -219,10 +221,17 @@ bool QtBaseManager::LoadStyleSheet(const QString& filename, QWidget* applyTo)
 	while (in.atEnd() == false)
 		styleText += in.readLine();
 
+	// Windows DPI scaling fix: reduce checkbox/radio indicator sizes
+	// to compensate for Qt's automatic DPI scaling making them oversized
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	styleText += "QCheckBox::indicator { width: 11px; height: 11px; }";
+	styleText += "QTreeView::indicator { width: 9px; height: 9px; }";
+#endif
+
 	// set the style
 	LogDetailedInfo( "Applying style sheet ..." );
 	applyTo->setStyleSheet( styleText );
-	 
+
 	return true;
 }
 
@@ -303,6 +312,26 @@ void QtBaseManager::MakeTransparentButton(QPushButton* button, const char* iconF
 	button->setMinimumSize(width, height);
 	button->setMaximumSize(width, height);
 	button->setIcon( GetQtBaseManager()->FindIcon(iconFilename) );
+}
+
+
+double QtBaseManager::GetDpiScale()
+{
+	QScreen* screen = QGuiApplication::primaryScreen();
+	if (screen != nullptr)
+	{
+		// Use logical DPI compared to standard 96 DPI (Windows baseline)
+		// This handles both high-DPI displays and Windows scaling settings
+		double logicalDpi = screen->logicalDotsPerInch();
+		return logicalDpi / 96.0;
+	}
+	return 1.0;
+}
+
+
+int QtBaseManager::ScaledPixelSize(int basePixelSize)
+{
+	return static_cast<int>(basePixelSize * GetDpiScale() + 0.5);
 }
 
 

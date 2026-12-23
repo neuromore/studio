@@ -147,7 +147,8 @@ void BrainFlowDeviceBase::Update(const Core::Time& elapsed, const Core::Time& de
 	{
 		BrainFlowArray<double, 2> board_data = mBoard->get_board_data();
 		std::vector<int> channels_numbers = BoardShim::get_eeg_channels(GetBoardId());
-		for (uint32 i = 0; i < mSensors.Size(); ++i)
+		const uint32 numChannels = Min<uint32>(mSensors.Size(), (uint32)channels_numbers.size());
+		for (uint32 i = 0; i < numChannels; ++i)
 		{
 			auto* sensor = mSensors[i];
 			int channel_number = channels_numbers[i];

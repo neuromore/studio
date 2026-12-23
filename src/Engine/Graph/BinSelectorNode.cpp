@@ -142,7 +142,9 @@ void BinSelectorNode::Update(const Time& elapsed, const Time& delta)
 	// process all newly arrived input spectra
 	const uint32 minBinIndex = mConfigSpectrum.CalcBinIndex(mFrequencyBand.GetMinFrequency());
 	const uint32 maxBinIndex = mConfigSpectrum.CalcBinIndex(mFrequencyBand.GetMaxFrequency());
-	const int32 numBins = (maxBinIndex - minBinIndex + 1);
+	const int32 numBins = (int32)maxBinIndex - (int32)minBinIndex + 1;
+	if (numBins <= 0)
+		return;
 	const uint32 numInputChannels = FindNumInputChannels();
 
 	for (uint32 i = 0; i < (uint32)numInputChannels; ++i)
@@ -180,16 +182,15 @@ void BinSelectorNode::OnAttributesChanged()
 		}
 	}
 
-	// HACK no support for float frequency ranges yet! (we'll later use filters for that)
 	// detect changes in min/max value and name
 	const bool useMultiChannel	= GetBoolAttribute( ATTRIB_USEMULTICHANNEL );
-	const uint32 minFreq		= GetFloatAttribute( ATTRIB_MINFREQ );
-	const uint32 maxFreq		= GetFloatAttribute( ATTRIB_MAXFREQ );
+	const double minFreq		= GetFloatAttribute( ATTRIB_MINFREQ );
+	const double maxFreq		= GetFloatAttribute( ATTRIB_MAXFREQ );
 
 	// nothing changed -> nothing to do
 	if (useMultiChannel == mUseMultiChannel &&
-		Math::Abs(minFreq - (uint32)mFrequencyBand.GetMinFrequency()) < 10E-4 &&
-		Math::Abs(maxFreq - (uint32)mFrequencyBand.GetMaxFrequency()) < 10E-4)
+		Math::AbsD(minFreq - mFrequencyBand.GetMinFrequency()) < 10E-4 &&
+		Math::AbsD(maxFreq - mFrequencyBand.GetMaxFrequency()) < 10E-4)
 	{
 		return;
 	}
@@ -246,7 +247,7 @@ void BinSelectorNode::ReInitOutputPorts(const Spectrum& spectrum, const Frequenc
 {
 	uint32 minBinIndex = mConfigSpectrum.CalcBinIndex(mFrequencyBand.GetMinFrequency());
 	uint32 maxBinIndex = mConfigSpectrum.CalcBinIndex(mFrequencyBand.GetMaxFrequency());
-	int32 numBins = (maxBinIndex - minBinIndex + 1);
+	int32 numBins = (int32)maxBinIndex - (int32)minBinIndex + 1;
 	const uint32 numChannels = FindNumInputChannels();
 
 	if (numBins > 0)

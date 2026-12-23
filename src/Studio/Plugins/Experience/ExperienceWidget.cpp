@@ -275,7 +275,7 @@ void ExperienceWidget::Clear()
 void ExperienceWidget::AddButton(const char* text, uint32 buttonId)
 {
 	QFont font;
-	font.setPixelSize(12);
+	font.setPixelSize(QtBaseManager::ScaledPixelSize(12));
 	font.setBold(true);
 
 	QPushButton* button = new QPushButton( text, this );
@@ -504,7 +504,27 @@ void ExperienceWidget::paintEvent(QPaintEvent* event)
 	painter.setFont( font );
 	const int usedheight = MAINLAYOUTPADDING + (mTextEdit->isVisible() ? mTextEdit->height() : 0);
 	painter.drawText( QRect( 0, 0, width(), height()-usedheight), Qt::AlignHCenter | Qt::AlignVCenter | Qt::TextWordWrap, mText );
-	
+
+	// F) paused overlay
+	//
+	// Drawn last so it covers whatever the experience was showing. It dims rather than
+	// hides, so the operator can still see which point of the exercise is on screen.
+	if (mIsSessionPaused == true)
+	{
+		painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+
+		painter.setPen(Qt::NoPen);
+		painter.setBrush(QColor(0, 0, 0, 180));
+		painter.drawRect(rect());
+
+		QFont pausedFont;
+		pausedFont.setPixelSize(QtBaseManager::ScaledPixelSize(48));
+		pausedFont.setBold(true);
+		painter.setFont(pausedFont);
+		painter.setPen(QColor(255, 255, 255));
+		painter.drawText(rect(), Qt::AlignHCenter | Qt::AlignVCenter, "PAUSED");
+	}
+
     painter.end();
 }
 
@@ -640,6 +660,15 @@ void ExperienceWidget::OnExitStateReached(uint32 exitStatus)
 
 void ExperienceWidget::OnStopSession()
 {
+	// A session can be stopped while it is still paused. Session::Stop() clears its own
+	// paused state but only emits OnStopSession(), so the paused state has to be dropped
+	// here too. Leaving it set would keep the paused overlay on screen for the next
+	// session and, worse, make the next OnPauseSession() return early at its guard so no
+	// audio would be paused at all.
+	mIsSessionPaused = false;
+	mVideoPausedBySession = false;
+	mMediaPausedBySession.Clear();
+
 	Clear();
 }
 
@@ -679,6 +708,75 @@ void ExperienceWidget::OnSeekAudio(const char* url, uint32 millisecs)
 	MediaContent* media = FindMediaContent(url);
 	if (media != NULL)
 		media->SetPosition(millisecs);
+}
+
+
+// the operator paused the session: hold every playing asset where it is
+void ExperienceWidget::OnPauseSession()
+{
+	if (mIsSessionPaused == true)
+		return;
+
+	mIsSessionPaused = true;
+
+	// Only hold what is actually sounding. Resuming everything the experience has ever
+	// loaded would restart assets that had already finished, so the client would hear an
+	// old sound play again on resume. The urls of the items stopped here are remembered,
+	// rather than pointers, so media destroyed during the pause cannot be resumed.
+	mMediaPausedBySession.Clear();
+
+	const uint32 numMediaContents = mMediaContents.Size();
+	for (uint32 i = 0; i < numMediaContents; ++i)
+	{
+		MediaContent* media = mMediaContents[i];
+		if (media == NULL || media->IsPlaying() == false)
+			continue;
+
+		// QMediaPlayer::pause() keeps the playback position, so the resume below picks the
+		// asset up exactly where it stopped rather than restarting it
+		media->Pause();
+		mMediaPausedBySession.Add(media->GetUrlString());
+	}
+
+	// Same rule for the video, but IsPlaying() alone does not express it: it stays true
+	// across a Pause(), so it would also claim a video the experience itself had paused
+	// through OnPauseVideo(), and the resume below would then start a video that was
+	// meant to stay still. Only a video that is actually running is held here.
+	mVideoPausedBySession = (mVideoPlayer != NULL && mVideoPlayer->IsPlaying() == true && mVideoPlayer->IsPaused() == false);
+	if (mVideoPausedBySession == true)
+		mVideoPlayer->Pause();
+
+	// show the paused overlay
+	update();
+}
+
+
+// the operator resumed the session: pick every asset up where it left off
+void ExperienceWidget::OnContinueSession()
+{
+	if (mIsSessionPaused == false)
+		return;
+
+	mIsSessionPaused = false;
+
+	// resume exactly the items the pause stopped, and nothing else
+	const uint32 numPaused = mMediaPausedBySession.Size();
+	for (uint32 i = 0; i < numPaused; ++i)
+	{
+		// the media may have been destroyed while the session was paused
+		MediaContent* media = FindMediaContent(mMediaPausedBySession[i].AsChar());
+		if (media != NULL)
+			media->Continue();
+	}
+
+	mMediaPausedBySession.Clear();
+
+	if (mVideoPausedBySession == true && mVideoPlayer != NULL)
+		mVideoPlayer->Continue();
+
+	mVideoPausedBySession = false;
+
+	update();
 }
 
 

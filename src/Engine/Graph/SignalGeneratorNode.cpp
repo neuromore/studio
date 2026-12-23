@@ -183,7 +183,7 @@ void SignalGeneratorNode::OnAttributesChanged()
 	// set the amplitude
 	const double amplitude = GetFloatAttribute(ATTRIB_AMPLITUDE);
 	mSensor.GetChannel()->SetMinValue( -amplitude );
-	mSensor.GetChannel()->SetMinValue( +amplitude );
+	mSensor.GetChannel()->SetMaxValue( +amplitude );
 
 	// because name depends on attributes
 	UpdateSensorName();

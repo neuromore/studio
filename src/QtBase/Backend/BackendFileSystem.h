@@ -48,6 +48,25 @@ class QTBASE_API BackendFileSystem : public QObject
 	signals:
 		void FolderDeleted();
 
+	// Archive & restore
+	//
+	// The backend has no machine readable reason code for a refused archive or restore, the
+	// cause is only spelled out in the human readable message, so it is passed on as-is.
+	signals:
+		void ArchiveOperationFailed(Core::String errorMessage);
+
+	// Archive folder (cascades over the whole subtree)
+	public:
+		void ArchiveFolder(const char* token, const Core::String& folderId);
+	signals:
+		void FolderArchived(uint32 numArchivedItems);
+
+	// Restore folder (only brings back the items of the batch this folder was archived with)
+	public:
+		void RestoreFolder(const char* token, const Core::String& folderId);
+	signals:
+		void FolderRestored(uint32 numRestoredItems);
+
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
 	// Files
 	///////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -74,6 +93,18 @@ class QTBASE_API BackendFileSystem : public QObject
 		void DeleteFile(const char* token, const Core::String& fileId);
 	signals:
 		void FileDeleted();
+
+	// Archive file
+	public:
+		void ArchiveFile(const char* token, const Core::String& fileId);
+	signals:
+		void FileArchived(uint32 numArchivedItems);
+
+	// Restore file
+	public:
+		void RestoreFile(const char* token, const Core::String& fileId);
+	signals:
+		void FileRestored(uint32 numRestoredItems);
 };
 
 

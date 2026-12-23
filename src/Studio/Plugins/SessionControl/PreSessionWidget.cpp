@@ -338,7 +338,10 @@ Core::String PreSessionWidget::GetSelectedChannels()
 
 void PreSessionWidget::OnChannelSelected(const QString& text)
 {
-   QComboBox* box = (QComboBox*)QObject::sender();
+   // Use qobject_cast for safe Qt type casting (M-41 fix)
+   QComboBox* box = qobject_cast<QComboBox*>(QObject::sender());
+   if (box == nullptr)
+      return;
    Core::String chs = GetSelectedChannels();
    if (chs.IsEmpty())
       return;

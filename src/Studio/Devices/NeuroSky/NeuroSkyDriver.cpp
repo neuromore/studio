@@ -68,9 +68,13 @@ NeuroSkyDriver::~NeuroSkyDriver()
 			mAutoDetectionThread->quit();
 			mAutoDetectionThread->wait();
 		}
+	// Delete and null pointers (M-46 fix)
 	delete mAutoDetection;
+	mAutoDetection = NULL;
 	delete mAutoDetectionTimer;
+	mAutoDetectionTimer = NULL;
 	delete mAutoDetectionThread;
+	mAutoDetectionThread = NULL;
 
 	// NOTE: devices and serial threads are usually removed by the device manager. We check this, maybe some something went wrong (e.g. we fucked up the order):
 	// NOTE: not sure why this happens from time to time... only with neurosky
@@ -101,9 +105,13 @@ bool NeuroSkyDriver::Init()
 
 	QObject::connect(mAutoDetectionTimer, SIGNAL(timeout()), mAutoDetection, SLOT(DetectDevices()));
 	mAutoDetectionTimer->setInterval(5000);
-	mAutoDetectionTimer->start();
+
+	// Move objects to thread BEFORE starting the timer (M-39 pattern fix)
 	mAutoDetectionTimer->moveToThread(mAutoDetectionThread);
 	mAutoDetection->moveToThread(mAutoDetectionThread);
+
+	// Start timer after moveToThread to avoid thread affinity issues
+	mAutoDetectionTimer->start();
 
 	// register event handler for reacting to device removal
 	CORE_EVENTMANAGER.AddEventHandler(this);

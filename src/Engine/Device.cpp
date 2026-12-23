@@ -163,6 +163,12 @@ void Device::Configure(const DeviceConfig& config)
 // set device ID and prepare osc prefix
 void Device::SetDeviceId(uint32 deviceId)
 {
+	// Validate device ID (warn on unusual values but allow them)
+	if (deviceId == 0)
+		LogWarning("Device::SetDeviceId(): Device ID 0 may conflict with default/unassigned devices");
+	else if (deviceId > 10000)
+		LogWarning("Device::SetDeviceId(): Unusually high device ID %u", deviceId);
+
 	mDeviceID = deviceId;
 
 	// update osc address
@@ -362,20 +368,29 @@ void Device::AddSensor(Sensor* sensor, ESensorDirection direction)
 
 void Device::SetBatteryChargeLevel(double normalizedBatteryLevel)
 {
+	mBatteryLock.Lock();
+
 	// set flag to true after we received a valid non-zero charge level
 	if (normalizedBatteryLevel > 0.0)
 		mReceivedBatteryChargeLevel = true;
 
 	// use hysteresis so it doesn't jitter if there is noise in the signal
 	if (Math::AbsD( mBatteryChargeLevel - normalizedBatteryLevel) > 0.011 ) // >1%
-		mBatteryChargeLevel = normalizedBatteryLevel; 
+		mBatteryChargeLevel = normalizedBatteryLevel;
+
+	mBatteryLock.Unlock();
 }
 
 
 double Device::GetBatteryChargeLevel() const
 {
-	if (mPowerSupplyType == POWERSUPPLY_BATTERY && HasBatteryIndicator() == true && mReceivedBatteryChargeLevel == true)
-		return mBatteryChargeLevel;
+	mBatteryLock.Lock();
+	const double level = mBatteryChargeLevel;
+	const bool received = mReceivedBatteryChargeLevel;
+	mBatteryLock.Unlock();
+
+	if (mPowerSupplyType == POWERSUPPLY_BATTERY && HasBatteryIndicator() == true && received == true)
+		return level;
 	else if (mPowerSupplyType == POWERSUPPLY_LINE)
 		return 1.0;
 	else
@@ -432,7 +447,8 @@ void Device::ProcessMessage(OscMessageParser* message)
 	{
 		float level = 0.0;
 		(*message) >> level;
-		mBatteryChargeLevel = level;
+		// Clamp battery level to valid range [0.0, 1.0]
+		mBatteryChargeLevel = Clamp(level, 0.0f, 1.0f);
 	}
 }
 

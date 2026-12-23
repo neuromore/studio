@@ -64,6 +64,13 @@ class ENGINE_API ChannelProcessor
 		// if the processor is in working condition
 		bool IsInitialized() const																{ return mIsInitialized;  }
 
+		// Frozen while the session that owns this processor is paused. A frozen processor
+		// still consumes its input and still produces output, so nothing downstream stalls,
+		// but it does not fold those samples into state it carries across the session, such
+		// as an integral or a learned distribution. ProcessorNode drives this from the graph.
+		void SetFrozen(bool frozen)																{ mIsFrozen = frozen; }
+		bool IsFrozen() const																	{ return mIsFrozen; }
+
 		//
 		// Inputs	
 		//
@@ -112,7 +119,8 @@ class ENGINE_API ChannelProcessor
 		template <class T> void AddOutput()														{ mOutputs.Add(new Channel<T>(0,123)); }
 		
 		bool						mIsInitialized;
-		
+		bool						mIsFrozen = false;
+
 	private:
 		Settings					mProcessorSettings;
 

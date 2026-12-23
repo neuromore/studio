@@ -29,14 +29,15 @@ NetworkAccessManager::NetworkAccessManager(QObject* parent) : QObject(parent)
 	// production
 	// careful when changing order here: these are referenced by index in existing configurations
 	mPresets.Add(new ServerPreset("neuromore (AWS)",    "backend.neuromore.com",               "https://backend.neuromore.com/api/",               443, "https://account.neuromore.com"));
-	mPresets.Add(new ServerPreset("eego-perform (AWS)", "backend.eego-perform.com",            "https://backend.eego-perform.com/api/",            443, "https://account.eego-perform.com"));
-	mPresets.Add(new ServerPreset("starrbase (AWS)",    "backend.starrbase.myneurva.com",      "https://backend.starrbase.myneurva.com/api/",      443, "https://starrbase.myneurva.com"));
-	mPresets.Add(new ServerPreset("supermind (AWS)",    "backend.app.supermind.us",            "https://backend.app.supermind.us/api/",            443, "https://app.supermind.us"));
-	mPresets.Add(new ServerPreset("natus-rad (AWS)",    "backend.neurofeedback.natus-rad.com", "https://backend.neurofeedback.natus-rad.com/api/", 443, "https://neurofeedback.natus-rad.com"));
+	mPresets.Add(new ServerPreset("(reserved)", "", "", 0, ""));  // 1: reserved
+	mPresets.Add(new ServerPreset("(reserved)", "", "", 0, ""));  // 2: reserved
+	mPresets.Add(new ServerPreset("(reserved)", "", "", 0, ""));  // 3: reserved
+	mPresets.Add(new ServerPreset("(reserved)", "", "", 0, ""));  // 4: reserved
+	mPresets.Add(new ServerPreset("(reserved)", "", "", 0, ""));  // 5: reserved
 
 	// development
 	mPresets.Add(new ServerPreset("staging (AWS)", "backend.staging.neuromore.com", "https://backend.staging.neuromore.com/api/", 443,  "https://account.staging.neuromore.com"));
-	mPresets.Add(new ServerPreset("localhost",     "localhost",                     "http://localhost/neuromore-server/api/",     8080, "http://localhost"));
+	mPresets.Add(new ServerPreset("localhost",     "localhost",                     "http://localhost/api/",     8080, "http://localhost"));
 
 	// set default one
 	mActivePresetIndex = Branding::DefaultServerPresetIdx;
@@ -62,9 +63,6 @@ NetworkAccessManager::NetworkAccessManager(QObject* parent) : QObject(parent)
 	// setup the ssl config
 	mSslConfig = QSslConfiguration::defaultConfiguration();
 
-#ifndef NEUROMORE_BACKEND_VERIFY_CERT
-   mSslConfig.setPeerVerifyMode(QSslSocket::PeerVerifyMode::VerifyNone);
-#endif
 
     //QList<QSslCertificate> systemCerts = mSslConfig.systemCaCertificates();
     //int numCerts = systemCerts.count();
@@ -76,12 +74,6 @@ NetworkAccessManager::NetworkAccessManager(QObject* parent) : QObject(parent)
     
     //mSslConfig.setCaCertificates(systemCerts);
     
-#ifndef NEUROMORE_PLATFORM_WINDOWS
-    // somehow OSX doesnt have the GeoTrust root certificate installed (or doesn't trust it)
-    // manually add it
-	QList<QSslCertificate> certificates = QSslCertificate::fromPath( ":/Assets/Certificates/Equifax_Secure_Certificate_Authority.pem" );
-	mSslConfig.setCaCertificates( certificates );
-#endif
     //mSslConfig.setProtocol( QSsl::SslV3 );
 
 	// initiates a connection to the host given by hostName at port port, using sslConfiguration
@@ -217,7 +209,11 @@ void NetworkAccessManager::NetworkReplyAftermath(QNetworkReply* reply)
 	reply->deleteLater();
 
 	// was this request a blocking or async background one?
-	const int uiModeInt = reply->property("uiMode").toInt();
+	// Validate property before use (M-43 fix)
+	QVariant uiModeProp = reply->property("uiMode");
+	if (!uiModeProp.isValid())
+		return;
+	const int uiModeInt = uiModeProp.toInt();
 	if (uiModeInt == Request::UIMODE_BLOCKING)
 	{
 		// decrease the active http rest request count
@@ -289,8 +285,6 @@ QUrl NetworkAccessManager::ConstructUrl(const Request& request)
 	String urlString = GetActiveServerPreset().mBackendUrl;
 	urlString += request.GetUrl();
 
-	urlString.RemoveAllParts("//api");
-
 	// construct the url object
 	QUrl url( urlString.AsChar() );
 	url.setPort( GetActiveServerPreset().mBackendPort );
@@ -298,9 +292,6 @@ QUrl NetworkAccessManager::ConstructUrl(const Request& request)
 	// add the parameters
 	if (request.HasUrlParameters() == true)
 		url.setQuery( request.GetUrlQueryObject() );
-
-	//LogInfo( "URL: %s", urlString.AsChar() );
-	//LogInfo( "QUrl: url='%s'", FromQtString( url.toString(QUrl::None) ).AsChar() );
 
 	return url;
 }

@@ -62,7 +62,7 @@ void FFT::Init(uint32 numSamples)
 		return;
 
 	// force even number of input samples (for now.. may be changed in the future)
-	CORE_ASSERT(mNumSamples % 2 == 0);
+	CORE_ASSERT(numSamples % 2 == 0);
 
 	mNumSamples = numSamples;
 	

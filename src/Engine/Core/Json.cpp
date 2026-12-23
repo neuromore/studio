@@ -158,7 +158,8 @@ bool Json::Item::GetBool() const
 // get string
 const char* Json::Item::GetString() const
 {
-	return mValue.GetString();
+	const char* result = mValue.GetString();
+	return result != NULL ? result : "";
 }
 
 
@@ -307,9 +308,13 @@ Json::Item Json::Item::AddObject()
 
 	rapidjson::Value valueItem( rapidjson::kObjectType );
 	mValue.PushBack( valueItem, mDocument.GetAllocator() );
-	
-	const int32 index = mValue.Size()-1;
-	CORE_ASSERT( index >= 0 );
+
+	// Guard against empty array (shouldn't happen after push, but be defensive)
+	const uint32 size = mValue.Size();
+	if (size == 0)
+		return Item(mDocument, true);
+
+	const uint32 index = size - 1;
 	return operator[](index);
 }
 
@@ -534,7 +539,7 @@ bool Json::ParseFile(const char* filename)
 {
 	// create the file on disk
 	FILE* file;
-	file = fopen(filename, "rb\0");
+	file = fopen(filename, "rb");
 	if (file == NULL)
 	{
 		LogError( "Json::ParseFromFile(): Cannot open file '%s'.", filename );
@@ -543,6 +548,20 @@ bool Json::ParseFile(const char* filename)
 
 	fseek(file, 0, SEEK_END);
 	long fileSize = ftell(file);
+	if (fileSize < 0)
+	{
+		LogError( "Json::ParseFromFile(): Cannot determine file size for '%s'.", filename );
+		fclose(file);
+		return false;
+	}
+	// Sanity check: limit file size to 100MB to prevent memory issues
+	const long maxFileSize = 100L * 1024L * 1024L;
+	if (fileSize > maxFileSize)
+	{
+		LogError( "Json::ParseFromFile(): File '%s' too large (%ld bytes).", filename, fileSize );
+		fclose(file);
+		return false;
+	}
 	fseek(file, 0, SEEK_SET);
 
 	// load the whole file into a string
@@ -591,7 +610,7 @@ bool Json::WriteToFile(const char* filename, bool pretty) const
 {
 	// create the file on disk
 	FILE* file;
-	file = fopen(filename, "wt\0");
+	file = fopen(filename, "wt");
 	if (file == NULL)
 	{
 		LogError("Core::Json::WriteToFile() - Cannot open or create file '%s'.", filename);

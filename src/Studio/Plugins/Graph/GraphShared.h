@@ -131,11 +131,11 @@ class GraphShared : public QObject, public GraphHelpers
 		static float GetStateRadius()										{ return 50.0f; }
 		static float GetStateDiameter()										{ return 2.0f * GetStateRadius(); }
 
-		static float GetPortDiameter()										{ return 10.0f; }
-		static float GetPortDistance()										{ return 4.0f; }					// vertical dist between ports (border to border)
-		static float GetPortTextDistance()									{ return 5.0f; }					// horizontal dist between ports and port text
-		static float GetNodeHeaderHeight()									{ return 25.0f; }					// height of the node header
-		static float GetPortTextNodeInfoDistance()							{ return 5.0f; }					// horizontal dist between port texts and node info texts
+		static float GetPortDiameter()										{ return 8.0f; }
+		static float GetPortDistance()										{ return 3.0f; }					// vertical dist between ports (border to border)
+		static float GetPortTextDistance()									{ return 4.0f; }					// horizontal dist between ports and port text
+		static float GetNodeHeaderHeight()									{ return 20.0f; }					// height of the node header
+		static float GetPortTextNodeInfoDistance()							{ return 4.0f; }					// horizontal dist between port texts and node info texts
 
 
 	signals:

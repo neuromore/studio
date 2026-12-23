@@ -46,11 +46,35 @@
 
 using namespace Core;
 
+// opacity used to fade out the icons of archived items
+#define ARCHIVED_ICON_OPACITY 0.4
+
+
+// create a translucent copy of an icon, used for the ghost look of archived items
+static QIcon CreateGhostIcon(const QIcon& icon, const QSize& size)
+{
+	QPixmap pixmap = icon.pixmap(size);
+	if (pixmap.isNull() == true)
+		return icon;
+
+	QPixmap ghostPixmap(pixmap.size());
+	ghostPixmap.fill(Qt::transparent);
+
+	QPainter painter(&ghostPixmap);
+	painter.setOpacity(ARCHIVED_ICON_OPACITY);
+	painter.drawPixmap(0, 0, pixmap);
+	painter.end();
+
+	return QIcon(ghostPixmap);
+}
+
+
 // constructor
 BackendFileSystemWidget::BackendFileSystemWidget(QWidget* parent, BackendFileSystemPlugin* plugin) : QWidget(parent)
 {
 	mPlugin = plugin;
 	mLastSelectedFileDialogFolder = GetQtBaseManager()->GetAppDataFolder();
+	mShowArchived = false;
 
 	// create the vertical main layout
 	QVBoxLayout* mainLayout = new QVBoxLayout();
@@ -63,22 +87,31 @@ BackendFileSystemWidget::BackendFileSystemWidget(QWidget* parent, BackendFileSys
 	QHBoxLayout* buttonsLayout = new QHBoxLayout();
 	buttonsLayout->setSpacing(6);
 	buttonsLayout->setAlignment(Qt::AlignLeft);
+	buttonsLayout->setContentsMargins(3, 0, 0, 0);  // Add left margin
 	mainLayout->addLayout(buttonsLayout);
 
 	mCreateFileButton	= new ImageButton("/Images/Icons/Plus.png", DEFAULT_ICONSIZE, "Create new file");
 	mCreateFolderButton	= new ImageButton("/Images/Icons/PlusFolder.png", DEFAULT_ICONSIZE, "Create new folder");
 	mRemoveButton		= new ImageButton("/Images/Icons/Minus.png", DEFAULT_ICONSIZE, "Delete selected file or folder");
 	mRefreshButton		= new ImageButton("/Images/Icons/Refresh.png", DEFAULT_ICONSIZE, "Refresh");
+	mShowArchivedButton	= new ImageButton("/Images/Icons/Eye.png", DEFAULT_ICONSIZE, "Show archived files and folders");
+
+	// the archived toggle keeps its pressed state so it is obvious that archived items are listed
+	mShowArchivedButton->setCheckable(true);
+	mShowArchivedButton->setChecked(mShowArchived);
 
 	buttonsLayout->addWidget(mCreateFileButton);
 	buttonsLayout->addWidget(mCreateFolderButton);
 	buttonsLayout->addWidget(mRemoveButton);
 	buttonsLayout->addWidget(mRefreshButton);
+	buttonsLayout->addWidget(mShowArchivedButton);
+	mShowArchivedButton->hide();	// archiving is not available on this backend
 
 	connect(mCreateFileButton,		SIGNAL(released()), this, SLOT(OnCreateFile()));
 	connect(mCreateFolderButton,	SIGNAL(released()), this, SLOT(OnCreateFolder()));
 	connect(mRemoveButton,			SIGNAL(released()), this, SLOT(OnRemoveItem()));
 	connect(mRefreshButton,			SIGNAL(released()), this, SLOT(Refresh()));
+	connect(mShowArchivedButton,	SIGNAL(clicked()),  this, SLOT(OnToggleShowArchived()));
 
 	// add toolbar spacer widget
 	QWidget* spacerWidget = new QWidget(this);
@@ -99,6 +132,7 @@ BackendFileSystemWidget::BackendFileSystemWidget(QWidget* parent, BackendFileSys
 	mTreeWidget->setSortingEnabled(false);
 	mTreeWidget->setAlternatingRowColors(true);
 	mTreeWidget->setAnimated(true);
+	mTreeWidget->setIndentation(24);
 	mTreeWidget->setContextMenuPolicy( Qt::CustomContextMenu );
 	//mTreeWidget->setDragEnabled(true);
 	mTreeWidget->setDragDropMode(QAbstractItemView::DragDropMode::InternalMove);
@@ -137,6 +171,12 @@ BackendFileSystemWidget::BackendFileSystemWidget(QWidget* parent, BackendFileSys
 
 	connect( GetFileSystem(), SIGNAL(FileUpdated()), this, SLOT(Refresh()) );
 	connect( GetFileSystem(), SIGNAL(FileDeleted()), this, SLOT(Refresh()) );
+
+	connect( GetFileSystem(), SIGNAL(FolderArchived(uint32)), this, SLOT(OnItemsArchived(uint32)) );
+	connect( GetFileSystem(), SIGNAL(FolderRestored(uint32)), this, SLOT(OnItemsRestored(uint32)) );
+	connect( GetFileSystem(), SIGNAL(FileArchived(uint32)), this, SLOT(OnItemsArchived(uint32)) );
+	connect( GetFileSystem(), SIGNAL(FileRestored(uint32)), this, SLOT(OnItemsRestored(uint32)) );
+	connect( GetFileSystem(), SIGNAL(ArchiveOperationFailed(Core::String)), this, SLOT(OnArchiveOperationFailed(Core::String)) );
 }
 
 
@@ -200,12 +240,14 @@ void BackendFileSystemWidget::UpdateInterface()
 		mRemoveButton->setEnabled(false);
 		mCreateFolderButton->setEnabled(false);
 		mCreateFileButton->setEnabled(false);
+		mShowArchivedButton->setEnabled(false);
 	}
 	else
 	{
 		mTreeWidget->setEnabled(true);
 		mRefreshButton->setEnabled(true);
-		
+		mShowArchivedButton->setEnabled(true);
+
 		SelectionItem* singleSelectedItem = GetSingleSelectionItem();
 		if (singleSelectedItem != NULL)
 		{
@@ -215,8 +257,8 @@ void BackendFileSystemWidget::UpdateInterface()
 			// folder-only actions
 			if (singleSelectedItem->IsFolder() == true)
 			{
-				// create file & folder
-				const bool enableCreate = (singleSelectedItem->GetCreud().Create() == true);
+				// create file & folder, the backend rejects creating anything inside an archived folder
+				const bool enableCreate = (singleSelectedItem->GetCreud().Create() == true && singleSelectedItem->IsArchived() == false);
 				mCreateFolderButton->setEnabled(enableCreate);
 				mCreateFileButton->setEnabled(enableCreate);
 			}
@@ -224,8 +266,8 @@ void BackendFileSystemWidget::UpdateInterface()
 			// file-only actions
 			if (singleSelectedItem->IsFolder() == false)
 			{
-				// create file & folder
-				const bool enableCreate = (singleSelectedItem->GetParentIsFolder() == true && singleSelectedItem->GetParentCreud().Create() == true);
+				// create file & folder, both end up in the parent folder of the selected file
+				const bool enableCreate = (singleSelectedItem->GetParentIsFolder() == true && singleSelectedItem->GetParentCreud().Create() == true && singleSelectedItem->GetParentIsArchived() == false);
 				mCreateFolderButton->setEnabled(enableCreate);
 				mCreateFileButton->setEnabled(enableCreate);
 			}
@@ -265,9 +307,10 @@ void BackendFileSystemWidget::UpdateItems(QTreeWidgetItem* item)
 		for (uint32 i = 0; i<numChildItems; ++i)
 			UpdateItems(item->child(i));
 
-		// get uuid and permissions for the file 
+		// get uuid and permissions for the file
 		String id = FromQtString( item->data(0, USERDATA_ID).toString() );
 		Creud creud; creud.ConvertFromInt(item->data(0, USERDATA_CREUD).toInt());
+		const bool isArchived = item->data(0, USERDATA_ARCHIVED).toBool();
 
 		// update the item
 		const uint32 numCols = item->columnCount();		// check all columns
@@ -284,14 +327,17 @@ void BackendFileSystemWidget::UpdateItems(QTreeWidgetItem* item)
 									(stateMachine != NULL && stateMachine->GetUuidString().IsEqual(id)) ||
 									(experience != NULL && experience->GetUuidString().IsEqual(id));
 			
-			// change font style if file is opened
+			// change font style if file is opened, archived items are always shown in italics
 			QFont font = item->font(i);
 			font.setBold(isLoaded);
-			font.setItalic(isLoaded);
+			font.setItalic(isLoaded || isArchived);
 			item->setFont(i, font);
-			
+
+			// ghost look for archived items so they are clearly set apart from the live ones
+			if (isArchived == true)
+				item->setTextColor(i, ColorPalette::Shared::GetDarkTextQColor());
 			// darker color for readonly files
-			if (creud.Update() == false)
+			else if (creud.Update() == false)
 				item->setTextColor(i, ColorPalette::Shared::GetTextQColor().darker(125));
 			else // default color
 				item->setTextColor(i, ColorPalette::Shared::GetTextQColor());
@@ -299,7 +345,12 @@ void BackendFileSystemWidget::UpdateItems(QTreeWidgetItem* item)
 			// TODO use icons to show write+execute permissions
 
 		}
-		
+
+		// spell out the archived state, the ghost look alone is easy to miss
+		if (isArchived == true)
+			item->setToolTip( 0, "Archived" );
+		else
+			item->setToolTip( 0, "" );
 	}
 }
 
@@ -313,7 +364,8 @@ void BackendFileSystemWidget::Refresh(const QString& localfolder, const QString&
 	setEnabled(false);
 
 	// 1. construct invite request
-	FileHierarchyGetRequest request( GetUser()->GetToken(), GetSessionUser()->GetIdString() );
+	// archived items are only requested while the user asked to see them
+	FileHierarchyGetRequest request( GetUser()->GetToken(), GetSessionUser()->GetIdString(), mShowArchived );
 
 	// 2. process request and connect to the reply
 	QNetworkReply* reply = GetBackendInterface()->GetNetworkAccessManager()->ProcessRequest( request, Request::UIMODE_SILENT );
@@ -403,6 +455,7 @@ BackendFileSystemWidget::SelectionItem BackendFileSystemWidget::CreateSelectionI
 	String path		= FromQtString( item->data(0, USERDATA_PATH).toString() );
 	int creudInt	= item->data(0, USERDATA_CREUD).toInt();
 	int revision	= item->data(0, USERDATA_REVISION).toInt();
+	bool isArchived	= item->data(0, USERDATA_ARCHIVED).toBool();
 
 	// creud
 	Creud creud;
@@ -412,6 +465,7 @@ BackendFileSystemWidget::SelectionItem BackendFileSystemWidget::CreateSelectionI
 	String parentType;
 	String parentUuid;
 	Creud parentCrued;
+	bool parentIsArchived = false;
 	QTreeWidgetItem* parentItem = item->parent();
 	if (parentItem != NULL)
 	{
@@ -419,9 +473,10 @@ BackendFileSystemWidget::SelectionItem BackendFileSystemWidget::CreateSelectionI
 		parentUuid	= FromQtString( parentItem->data(0, USERDATA_ID).toString() );
 		int parentCreudInt	= parentItem->data(0, USERDATA_CREUD).toInt();
 		parentCrued.ConvertFromInt(parentCreudInt);
+		parentIsArchived = parentItem->data(0, USERDATA_ARCHIVED).toBool();
 	}
 
-	SelectionItem selectionItem( name.AsChar(), path.AsChar(), type.AsChar(), id.AsChar(), creud, revision, parentType.AsChar(), parentUuid.AsChar(), parentCrued );
+	SelectionItem selectionItem( name.AsChar(), path.AsChar(), type.AsChar(), id.AsChar(), creud, revision, parentType.AsChar(), parentUuid.AsChar(), parentCrued, isArchived, parentIsArchived );
 
 	return selectionItem;
 }
@@ -594,7 +649,12 @@ QTreeWidgetItem* BackendFileSystemWidget::AddFolderItem(const Json::Item& jsonFo
 		}
 	}
 
-	folderItem->setIcon( 0, GetQtBaseManager()->FindIcon(iconPath.AsChar()) );
+	const bool isArchived = IsJsonItemArchived(jsonFolderItem);
+
+	QIcon folderIcon = GetQtBaseManager()->FindIcon(iconPath.AsChar());
+	if (isArchived == true)
+		folderIcon = CreateGhostIcon( folderIcon, QSize(32, 32) );
+	folderItem->setIcon( 0, folderIcon );
 
 	if (nameItem.GetString() == GetSessionUser()->GetIdString()) {
 		folderItem->setText( 0, "My files" );
@@ -603,11 +663,12 @@ QTreeWidgetItem* BackendFileSystemWidget::AddFolderItem(const Json::Item& jsonFo
 	}
 
 	String folderPath = path + nameItem.GetString() + "/";
-	
+
 	folderItem->setData( 0, USERDATA_TYPE, FOLDER_TYPE );
 	folderItem->setData( 0, USERDATA_PATH, folderPath.AsChar() );
 	folderItem->setData( 0, USERDATA_ID, folderUuid.AsChar() );
 	folderItem->setData( 0, USERDATA_CREUD, creud.ConvertToInt() );
+	folderItem->setData( 0, USERDATA_ARCHIVED, isArchived );
 
 	if (parentItem == NULL)
 		mTreeWidget->addTopLevelItem( folderItem );
@@ -663,12 +724,23 @@ QTreeWidgetItem* BackendFileSystemWidget::AddFileItem(const Json::Item& jsonFile
 //#endif
 
 	String typeString = typeItem.GetString();
+	const bool isArchived = IsJsonItemArchived(jsonFileItem);
+
+	QIcon fileIcon;
 	if (typeString.IsEqualNoCase(ITEM_TYPE_CLASSIFIER) == true)
-		fileItem->setIcon( 0, GetQtBaseManager()->FindIcon("Images/Graph/ab16b7ee-bb6e-11e4-8dfc-aa07a5b093db.png") );
+		fileIcon = GetQtBaseManager()->FindIcon("Images/Graph/ab16b7ee-bb6e-11e4-8dfc-aa07a5b093db.png");
 	else if (typeString.IsEqualNoCase(ITEM_TYPE_STATEMACHINE) == true)
-		fileItem->setIcon( 0, GetQtBaseManager()->FindIcon("Images/Graph/532b918c-bb6c-11e4-8dfc-aa07a5b093db.png") );
+		fileIcon = GetQtBaseManager()->FindIcon("Images/Graph/532b918c-bb6c-11e4-8dfc-aa07a5b093db.png");
 	else if (typeString.IsEqualNoCase(ITEM_TYPE_EXPERIENCE) == true)
-		fileItem->setIcon( 0, GetQtBaseManager()->FindIcon("Images/Graph/Experience.png") );
+		fileIcon = GetQtBaseManager()->FindIcon("Images/Graph/Experience.png");
+
+	if (fileIcon.isNull() == false)
+	{
+		if (isArchived == true)
+			fileIcon = CreateGhostIcon( fileIcon, QSize(32, 32) );
+
+		fileItem->setIcon( 0, fileIcon );
+	}
 
 	// creud
 	Creud creud;
@@ -680,6 +752,7 @@ QTreeWidgetItem* BackendFileSystemWidget::AddFileItem(const Json::Item& jsonFile
 	fileItem->setData( 0, USERDATA_ID, fileIdItem.GetString() );
 	fileItem->setData( 0, USERDATA_REVISION, revisionItem.GetInt() );
 	fileItem->setData( 0, USERDATA_CREUD, creud.ConvertToInt() );
+	fileItem->setData( 0, USERDATA_ARCHIVED, isArchived );
 
 	// item selection
 	const bool isSelected = IsItemSelected( fileIdItem.GetString() );
@@ -687,6 +760,45 @@ QTreeWidgetItem* BackendFileSystemWidget::AddFileItem(const Json::Item& jsonFile
 		
 	parentItem->addChild(fileItem);
 	return fileItem;
+}
+
+
+// read the archived state of a file or folder json item
+bool BackendFileSystemWidget::IsJsonItemArchived(const Json::Item& jsonItem)
+{
+	// in the file hierarchy the flag sits inside the attributes of each node
+	Json::Item attributesItem = jsonItem.Find("attributes");
+	if (attributesItem.IsNull() == false)
+	{
+		Json::Item archivedItem = attributesItem.Find("archived");
+		if (archivedItem.IsBool() == true)
+			return archivedItem.GetBool();
+	}
+
+	// other endpoints put it directly on the item and only for archived items,
+	// so a missing flag always means the item is live
+	Json::Item archivedItem = jsonItem.Find("archived");
+	if (archivedItem.IsBool() == true)
+		return archivedItem.GetBool();
+
+	return false;
+}
+
+
+// report what an archive or restore call actually changed
+void BackendFileSystemWidget::ShowArchiveResultMessage(const char* title, const char* operationName, uint32 numChangedItems)
+{
+	String messageText;
+
+	// a count of zero is a success, the item simply already was in the requested state
+	if (numChangedItems == 0)
+		messageText.Format( "Nothing to %s, the selection was already in that state.", operationName );
+	else if (numChangedItems == 1)
+		messageText.Format( "1 item was %sd.", operationName );
+	else
+		messageText.Format( "%i items were %sd.", numChangedItems, operationName );
+
+	QMessageBox::information( this, title, messageText.AsChar() );
 }
 
 
@@ -793,7 +905,8 @@ void BackendFileSystemWidget::OnContextMenu(const QPoint& point)
 	{
 		if (singleSelectedItem->IsFolder() == true)
 		{
-			if (singleSelectedItem->GetCreud().Update() == true)
+			// an archived folder cannot take new content until it is restored
+			if (singleSelectedItem->GetCreud().Update() == true && singleSelectedItem->IsArchived() == false)
 			{
 				// create folder
 				QAction* addFolderAction = menu.addAction( "Create &Folder", this, SLOT(OnCreateFolder()) );
@@ -814,7 +927,7 @@ void BackendFileSystemWidget::OnContextMenu(const QPoint& point)
 			if (singleSelectedItem->HasParent() == true && singleSelectedItem->GetCreud().Delete() == true)
 			{
 				// remove folder or file
-				QAction* removeAction = menu.addAction("&Delete Folder", this, SLOT(OnRemoveItem()) );
+				QAction* removeAction = menu.addAction( singleSelectedItem->IsArchived() ? "&Delete Folder Permanently" : "&Delete Folder", this, SLOT(OnRemoveItem()) );
 				removeAction->setIcon( GetQtBaseManager()->FindIcon("Images/Icons/Minus.png") );
 			}
 
@@ -825,7 +938,7 @@ void BackendFileSystemWidget::OnContextMenu(const QPoint& point)
 				saveToDiskAction->setIcon(GetQtBaseManager()->FindIcon("Images/Icons/SaveAs.png"));
 			}
 
-			if (singleSelectedItem->GetCreud().Create() == true)
+			if (singleSelectedItem->GetCreud().Create() == true && singleSelectedItem->IsArchived() == false)
 			{
 				// upload JSON to cloud
 				QAction* uploadAction = menu.addAction("Upload", this, SLOT(OnUploadFromDisk()));
@@ -856,7 +969,7 @@ void BackendFileSystemWidget::OnContextMenu(const QPoint& point)
 			if (singleSelectedItem->GetCreud().Delete() == true)
 			{
 				// remove folder or file
-				QAction* removeAction = menu.addAction("&Delete File", this, SLOT(OnRemoveItem()) );
+				QAction* removeAction = menu.addAction( singleSelectedItem->IsArchived() ? "&Delete File Permanently" : "&Delete File", this, SLOT(OnRemoveItem()) );
 				removeAction->setIcon( GetQtBaseManager()->FindIcon("Images/Icons/Minus.png") );
 			}
 
@@ -1716,7 +1829,11 @@ void BackendFileSystemWidget::OnRemoveItem()
 
 		// make sure we really want to remove it
 		String msgText;
-		msgText.Format( "Are you sure you want to delete <b>'%s'</b>?", filename.AsChar() );
+		if (selectedItem.IsArchived() == true)
+			msgText.Format( "Are you sure you want to permanently delete the archived file <b>'%s'</b>?<br><br>This cannot be undone, it can no longer be restored afterwards.", filename.AsChar() );
+		else
+			msgText.Format( "Are you sure you want to delete <b>'%s'</b>?", filename.AsChar() );
+
 		QMessageBox msgBox(	QMessageBox::Warning, "Delete File", msgText.AsChar(), QMessageBox::Yes | QMessageBox::No, this );
 		msgBox.setDefaultButton( QMessageBox::No );
 
@@ -1737,8 +1854,13 @@ void BackendFileSystemWidget::OnRemoveItem()
 
 		// make sure we really want to remove it
 		String msgText;
-		msgText.Format( "Are you sure you want to delete <b>'%s'</b>?", foldername.AsChar() );
+		if (selectedItem.IsArchived() == true)
+			msgText.Format( "Are you sure you want to permanently delete the archived folder <b>'%s'</b>?<br><br>This cannot be undone, it can no longer be restored afterwards.", foldername.AsChar() );
+		else
+			msgText.Format( "Are you sure you want to delete <b>'%s'</b>?", foldername.AsChar() );
+
 		QMessageBox msgBox(	QMessageBox::Warning, "Delete Folder", msgText.AsChar(), QMessageBox::Yes | QMessageBox::No, this );
+		msgBox.setDefaultButton( QMessageBox::No );
 
 		msgBox.setTextFormat( Qt::RichText );
 		if (msgBox.exec() != QMessageBox::Yes)
@@ -1751,7 +1873,100 @@ void BackendFileSystemWidget::OnRemoveItem()
 }
 
 
-BackendFileSystem* BackendFileSystemWidget::GetFileSystem() const	
+// called when the archive action got triggered
+void BackendFileSystemWidget::OnArchiveItem()
+{
+	// get the selected item
+	SelectionItem selectedItem = GetSelectedItem();
+	if (selectedItem.IsValid() == false || selectedItem.IsArchived() == true)
+		return;
+
+	const bool isFolder = selectedItem.IsFolder();
+
+	// make sure we really want to archive it
+	String msgText;
+	if (isFolder == true)
+		msgText.Format( "Archive <b>'%s'</b> and everything inside it?<br><br>Archived items are hidden from clinicians but can be restored later.", selectedItem.GetName() );
+	else
+		msgText.Format( "Archive <b>'%s'</b>?<br><br>Archived items are hidden from clinicians but can be restored later.", selectedItem.GetName() );
+
+	QMessageBox msgBox( QMessageBox::Question, isFolder ? "Archive Folder" : "Archive File", msgText.AsChar(), QMessageBox::Yes | QMessageBox::No, this );
+	msgBox.setDefaultButton( QMessageBox::No );
+	msgBox.setTextFormat( Qt::RichText );
+	if (msgBox.exec() != QMessageBox::Yes)
+		return;
+
+	if (isFolder == true)
+		GetFileSystem()->ArchiveFolder( GetUser()->GetToken(), selectedItem.GetUuid() );
+	else
+		GetFileSystem()->ArchiveFile( GetUser()->GetToken(), selectedItem.GetUuid() );
+}
+
+
+// called when the restore action got triggered
+void BackendFileSystemWidget::OnRestoreItem()
+{
+	// get the selected item
+	SelectionItem selectedItem = GetSelectedItem();
+	if (selectedItem.IsValid() == false || selectedItem.IsArchived() == false)
+		return;
+
+	// the backend refuses to restore an item whose parent folder is still archived
+	if (selectedItem.GetParentIsArchived() == true)
+	{
+		QMessageBox::information( this, "Restore", "The folder containing this item is archived as well. Please restore the folder first." );
+		return;
+	}
+
+	if (selectedItem.IsFolder() == true)
+		GetFileSystem()->RestoreFolder( GetUser()->GetToken(), selectedItem.GetUuid() );
+	else
+		GetFileSystem()->RestoreFile( GetUser()->GetToken(), selectedItem.GetUuid() );
+}
+
+
+// called when the show archived toggle got clicked
+void BackendFileSystemWidget::OnToggleShowArchived()
+{
+	mShowArchived = mShowArchivedButton->isChecked();
+
+	mShowArchivedButton->setToolTip( mShowArchived ? "Hide archived files and folders" : "Show archived files and folders" );
+
+	// the archived state is decided by the backend, so we have to reload the hierarchy
+	Refresh();
+}
+
+
+void BackendFileSystemWidget::OnItemsArchived(uint32 numArchivedItems)
+{
+	// archiving exactly the one selected item is the expected outcome and needs no dialog,
+	// a folder cascade or a no-op does
+	if (numArchivedItems != 1)
+		ShowArchiveResultMessage( "Archive", "archive", numArchivedItems );
+
+	Refresh();
+}
+
+
+void BackendFileSystemWidget::OnItemsRestored(uint32 numRestoredItems)
+{
+	// restoring a folder only brings back the items archived together with it, so report what
+	// actually came back instead of promising the whole subtree
+	ShowArchiveResultMessage( "Restore", "restore", numRestoredItems );
+	Refresh();
+}
+
+
+void BackendFileSystemWidget::OnArchiveOperationFailed(Core::String errorMessage)
+{
+	QMessageBox::warning( this, "Error", errorMessage.AsChar() );
+
+	// the tree might be out of date, e.g. the item was archived or removed somewhere else
+	Refresh();
+}
+
+
+BackendFileSystem* BackendFileSystemWidget::GetFileSystem() const
 {
 	return GetQtBaseManager()->GetBackendInterface()->GetFileSystem();
 }
@@ -2086,13 +2301,15 @@ BackendFileSystemWidget::SelectionItem::SelectionItem()
 	SetPath("");
 	SetType("");
 	SetUuid("");
-	mRevision		=-1;
+	mRevision			=-1;
+	mIsArchived			= false;
+	mParentIsArchived	= false;
 	SetParentType("");
 }
 
 
 // constructor
-BackendFileSystemWidget::SelectionItem::SelectionItem(const char* name, const char* path, const char* type, const char* id, const Creud& creud, int revision, const char* parentType, const char* parentUuid, const Creud& parentCrued)
+BackendFileSystemWidget::SelectionItem::SelectionItem(const char* name, const char* path, const char* type, const char* id, const Creud& creud, int revision, const char* parentType, const char* parentUuid, const Creud& parentCrued, bool isArchived, bool parentIsArchived)
 {
 	SetName(name);
 	SetPath(path);
@@ -2100,6 +2317,8 @@ BackendFileSystemWidget::SelectionItem::SelectionItem(const char* name, const ch
 	SetUuid(id);
 	mCreud = creud;
 	mRevision=revision;
+	mIsArchived=isArchived;
+	mParentIsArchived=parentIsArchived;
 
 	// parent
 	SetParentType(parentType);

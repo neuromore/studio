@@ -149,6 +149,8 @@ double WindowFunction::CalculateWelchWindow(double index, double numSamples)
 double WindowFunction::CalculateGeneralizedHammingWindow(double index, double numSamples, double alpha, double beta)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 	return alpha - beta * cos( (2.0 * Math::pi * index) / (numSamples - 1.0) );
 }
 
@@ -172,6 +174,8 @@ double WindowFunction::CalculateHammingWindow(double index, double numSamples)
 double WindowFunction::CalculateBlackmanWindow(double index, double numSamples)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 
 	//const double alpha	= 0.16;				// by common convention, as 0.16 approximates most closely to the "exact Blackman"
 	//const double alpha0	= (1-alpha) * 0.5;
@@ -189,6 +193,8 @@ double WindowFunction::CalculateBlackmanWindow(double index, double numSamples)
 double WindowFunction::CalculateGeneralizedThirdOrderCosineWindow(double index, double numSamples, double alpha0, double alpha1, double alpha2, double alpha3)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 	return alpha0 - alpha1 * cos( (2.0*Math::pi*index) / (numSamples-1.0) ) + alpha2 * cos( (4.0*Math::pi*index) / (numSamples-1.0) ) - alpha3 * cos( (6.0*Math::pi*index) / (numSamples-1.0) );
 }
 
@@ -239,6 +245,8 @@ double WindowFunction::CalculateBlackmanHarrisWindow(double index, double numSam
 double WindowFunction::CalculateFlatTopWindow(double index, double numSamples)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 
 	const double alpha0	= 1.0;
 	const double alpha1	= 1.93;
@@ -254,6 +262,8 @@ double WindowFunction::CalculateFlatTopWindow(double index, double numSamples)
 double WindowFunction::CalculateCosineWindow(double index, double numSamples)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 	return sin( (Math::pi*index) / (numSamples-1.0) );
 }
 
@@ -262,6 +272,8 @@ double WindowFunction::CalculateCosineWindow(double index, double numSamples)
 double WindowFunction::CalculateGaussianWindow(double index, double numSamples)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 
 	const double sigma			= 0.4; // the gaussian window is an adjustable window, sigma is the value to adjust
 	const double numerator		= index - ( (numSamples-1.0) * 0.5 );
@@ -276,6 +288,8 @@ double WindowFunction::CalculateGaussianWindow(double index, double numSamples)
 double WindowFunction::CalculateBartlettHannWindow(double index, double numSamples)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 
 	const double alpha0	= 0.63;
 	const double alpha1	= 0.48;
@@ -289,6 +303,8 @@ double WindowFunction::CalculateBartlettHannWindow(double index, double numSampl
 double WindowFunction::CalculateHannPoissonWindow(double index, double numSamples)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 
 	const double alpha	= 2.0;
 	const double first	= 1.0 - cos( (2.0*Math::pi*index) / (numSamples-1.0) );
@@ -312,7 +328,23 @@ double WindowFunction::sinc(double x)
 double WindowFunction::CalculateLanczosWindow(double index, double numSamples)
 {
 	ZERO_OUTBOUNDS( index, numSamples );
+	if (numSamples <= 1.0)
+		return 1.0;
 
 	const double fraction = (2.0*index) / (numSamples-1.0);
 	return sinc( fraction - 1.0 );
+}
+
+
+// calculate the coherent gain (mean of window values) for amplitude compensation
+double WindowFunction::CalcCoherentGain(uint32 length)
+{
+	if (length == 0)
+		return 1.0;
+
+	double sum = 0.0;
+	for (uint32 i = 0; i < length; ++i)
+		sum += Evaluate((double)i, (double)length);
+
+	return sum / (double)length;
 }

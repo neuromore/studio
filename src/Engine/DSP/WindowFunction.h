@@ -68,6 +68,9 @@ class ENGINE_API WindowFunction
 		// main function to evaluate the window
 		inline double Evaluate(double index, double numSamples)											{ return mFunction(index, numSamples); }
 
+		// calculate the coherent gain (mean of window values) for amplitude compensation
+		double CalcCoherentGain(uint32 length);
+
 	private:
 		// function pointer definition
 		typedef double (CORE_CDECL *WindowFunctionPointer)(double index, double numSamples);

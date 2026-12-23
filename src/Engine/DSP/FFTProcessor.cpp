@@ -38,6 +38,7 @@ FFTProcessor::FFTProcessor()
 {
 	Init();
 	mIsInitialized = false;
+	mWindowGain = 1.0;
 }
 
 
@@ -101,6 +102,10 @@ void FFTProcessor::ReInit()
 	// init FFT
 	mFFT.Init(mSettings.mNumFFTSamples);
 
+	// compute window coherent gain for amplitude compensation
+	mWindowGain = mSettings.mWindowFunction.CalcCoherentGain(mSettings.mNumFFTSamples);
+	if (mWindowGain < 1e-10) mWindowGain = 1.0; // guard for rectangular window
+
 	// calculate output sample rate
 	double outputSampleRate = input->GetSampleRate() / (double)mSettings.mEpochShift;
 
@@ -142,10 +147,22 @@ void FFTProcessor::Update()
 		// 1) get the input epoch
 		Epoch inputEpoch = inputReader->PopOldestEpoch();
 	
-		// 2) copy values to FFT input
+		// 2) copy values to FFT input, optionally remove DC, and apply window function
 		double* inputBuffer = mFFT.GetInput();
-		for (uint32 s=0; s < mSettings.mNumFFTSamples; ++s)
-			inputBuffer[s] = inputEpoch.GetSample(s);
+		if (mSettings.mRemoveDC)
+		{
+			double mean = 0.0;
+			for (uint32 s = 0; s < mSettings.mNumFFTSamples; ++s)
+				mean += inputEpoch.GetSample(s);
+			mean /= mSettings.mNumFFTSamples;
+			for (uint32 s = 0; s < mSettings.mNumFFTSamples; ++s)
+				inputBuffer[s] = (inputEpoch.GetSample(s) - mean) * mSettings.mWindowFunction.Evaluate(s, mSettings.mNumFFTSamples);
+		}
+		else
+		{
+			for (uint32 s = 0; s < mSettings.mNumFFTSamples; ++s)
+				inputBuffer[s] = inputEpoch.GetSample(s) * mSettings.mWindowFunction.Evaluate(s, mSettings.mNumFFTSamples);
+		}
 
 		// 3) calculate Discrete Fourier Transform
 		mFFT.CalcFFT();
@@ -155,15 +172,21 @@ void FFTProcessor::Update()
 		spectrum->SetMaxFrequency(inputChannel->GetSampleRate() / 2.0);
 		spectrum->SetNumBins(numBins);
 
-		// 5) calculate spectrum power from complex spectrum
-		// 5.1) copy over 0Hz bin (DC part; scaled by 2 due to half symmetry of complex spectrum)
+		// 5) calculate spectrum magnitude from complex spectrum
 		const Complex* complexSpectrum = mFFT.GetOutput();
-		spectrum->SetBin(0, complexSpectrum[0].mReal / numBins / 2.0);
+		const uint32 N = mSettings.mNumFFTSamples;
 
-		// 5.2) calculate real-valued power spectrum (L2-Norm of complex frequency values), scale by mNumBins/2, and double the value (due to spectrum symmetrie)
-		const double scalingFactor = 1.0 / (numBins-1) / 2.0 * 2.0;		// for clarity (is optimized by compiler)
-		for (uint32 b = 1; b < numBins; b++)
-			spectrum->SetBin(b, complexSpectrum[b] * scalingFactor);
+		// 5.1) DC bin — no doubling needed for DC component
+		spectrum->SetBin(0, complexSpectrum[0].Norm() / (N * mWindowGain));
+
+		// 5.2) interior bins — 2x for one-sided spectrum (accounts for negative frequencies)
+		const double scalingFactor = 2.0 / (N * mWindowGain);
+		for (uint32 b = 1; b < numBins - 1; b++)
+			spectrum->SetBin(b, complexSpectrum[b].Norm() * scalingFactor);
+
+		// 5.3) Nyquist bin — no doubling (like DC, has no negative-frequency pair)
+		if (numBins > 1)
+			spectrum->SetBin(numBins - 1, complexSpectrum[numBins - 1].Norm() / (N * mWindowGain));
 		
 		// TODO deprecate spectrum time?!
 		spectrum->SetTime(input->GetSampleTime(inputEpoch.GetPosition()).InSeconds());

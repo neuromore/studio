@@ -2,10 +2,17 @@
 include ../../deps/build/make/platforms/detect-host.mk
 
 NAME       = Engine
+
+# Initialize BRANDING early (needed for OBJDIR)
+BRANDING_EXPLICIT := $(BRANDING)
+ifeq ($(BRANDING),)
+BRANDING = neuromore
+endif
+
 INCDIR     = ../../deps/include/
 SRCDIR     = ../../src/$(NAME)
 SRCDIRPRIV = ../../priv/src/$(NAME)
-OBJDIR    := $(OBJDIR)/$(NAME)
+OBJDIR    := $(OBJDIR)/$(NAME)-$(BRANDING)
 DEFINES   := $(DEFINES) \
              -DUNICODE \
              -D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS
@@ -232,10 +239,7 @@ OBJSPRIV   =
 
 ################################################################################################
 # BRANDINGS
-
-ifeq ($(BRANDING),)
-BRANDING = neuromore
-endif
+# Note: BRANDING and BRANDING_EXPLICIT are initialized earlier (before OBJDIR)
 
 ifeq ($(BRANDING),neuromore)
 DEFINES   := $(DEFINES)
@@ -379,6 +383,7 @@ endif
 
 pch:
 	@echo [PCH] $(OBJDIR)/$(PCH).pch
+	@$(call mkdir,$(OBJDIR))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -x c++-header -c $(SRCDIR)/$(PCH).h -o $(OBJDIR)/$(PCH).pch
 
 ################################################################################################
@@ -388,6 +393,7 @@ OBJS := $(patsubst %,$(OBJDIR)/%,$(OBJS))
 
 $(OBJDIR)/%.o:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.o=$(SRCDIR)%.cpp) -o $@
 
 $(OBJS) : pch
@@ -399,6 +405,7 @@ OBJSPRIV := $(patsubst %,$(OBJDIR)/%,$(OBJSPRIV))
 
 $(OBJDIR)/%.op:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -include-pch $(OBJDIR)/$(PCH).pch -c $(@:$(OBJDIR)%.op=$(SRCDIRPRIV)%.cpp) -o $@
 
 $(OBJSPRIV) : pch
@@ -406,13 +413,20 @@ $(OBJSPRIV) : pch
 ################################################################################################
 
 build: pch $(OBJS) $(OBJSPRIV)
-	@echo [AR]  $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTLIB)
-	$(AR) $(ARFLAGS) $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTLIB) $(OBJS) $(OBJSPRIV)
+	@echo [AR]  $(LIBDIR)/$(NAME)-$(BRANDING)$(SUFFIX)$(EXTLIB)
+	@$(call mkdir,$(LIBDIR))
+	$(AR) $(ARFLAGS) $(LIBDIR)/$(NAME)-$(BRANDING)$(SUFFIX)$(EXTLIB) $(OBJS) $(OBJSPRIV)
 
 clean:
 	-$(call deletefiles,$(OBJDIR),*.o)
 	-$(call deletefiles,$(OBJDIR),*.op)
 	-$(call deletefiles,$(OBJDIR),$(PCH).pch)
-	-$(call deletefiles,$(LIBDIR),$(NAME)$(SUFFIX)$(EXTLIB))
+ifeq ($(BRANDING_EXPLICIT),)
+	@echo [CLN] All brandings
+	-$(call deletefiles,$(LIBDIR),$(NAME)-neuromore$(SUFFIX)$(EXTLIB))
+else
+	@echo [CLN] $(BRANDING) branding only
+	-$(call deletefiles,$(LIBDIR),$(NAME)-$(BRANDING)$(SUFFIX)$(EXTLIB))
+endif
 
 .DEFAULT_GOAL := build

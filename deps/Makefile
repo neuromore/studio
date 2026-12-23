@@ -336,6 +336,7 @@ engine-dependencies: brainflow \
   edflib \
   oscpack \
   kissfft \
+  stk \
   zlib
 
 # combined

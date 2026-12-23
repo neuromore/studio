@@ -160,10 +160,11 @@ void DelayNode::SetDelayBySamples(uint32 delayInSamples)
 	mSettings.mDelayInSamples = delayInSamples;
 	mSettings.mSetByTime = false;
 	
-	// we only can recalc delay time if we have a connection! 
+	// we only can recalc delay time if we have a connection!
 	if (HasIncomingConnections() == true)
 	{
-		const double sampleRate = GetInputPort(INPUTPORT_VALUE).GetChannels()->GetSampleRate();
+		MultiChannel* channels = GetInputPort(INPUTPORT_VALUE).GetChannels();
+		const double sampleRate = (channels != NULL) ? channels->GetSampleRate() : 0.0;
 
 		if (sampleRate > 0)
 			mSettings.mDelayInSeconds = mSettings.mDelayInSamples / sampleRate;
@@ -197,16 +198,21 @@ void DelayNode::SetDelayByTime(double delayInSeconds)
 	mSettings.mDelayInSeconds = delayInSeconds;
 	mSettings.mSetByTime = true;
 
-	// calculate num sampels and round (if connection is present) and then recalculate the delay time
+	// calculate num samples and round (if connection is present) and then recalculate the delay time
 	if (HasIncomingConnections() == true)
 	{
-		double sampleRate = GetInputPort(INPUTPORT_VALUE).GetChannels()->GetSampleRate();
-		mSettings.mDelayInSamples = (uint32)(mSettings.mDelayInSeconds * sampleRate + 0.5);
-
+		MultiChannel* channels = GetInputPort(INPUTPORT_VALUE).GetChannels();
+		double sampleRate = (channels != NULL) ? channels->GetSampleRate() : 0.0;
 		if (sampleRate > 0.0)
+		{
+			mSettings.mDelayInSamples = (uint32)(mSettings.mDelayInSeconds * sampleRate + 0.5);
 			mSettings.mDelayInSeconds = mSettings.mDelayInSamples / sampleRate;
+		}
 		else
+		{
+			mSettings.mDelayInSamples = 0;
 			mSettings.mDelayInSeconds = delayInSeconds;
+		}
 	}
 	else
 	{

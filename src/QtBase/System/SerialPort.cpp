@@ -32,11 +32,17 @@ SerialPort::SerialPort(const char* portName, QObject* parent) : QObject(parent)
 // destructor
 SerialPort::~SerialPort()
 {
+	// Properly cleanup mQtPort to prevent memory leak (M-40 fix)
+	if (mQtPort != NULL)
+	{
+		mQtPort->close();
+		// Use deleteLater() for safe deletion in Qt's event loop
+		mQtPort->deleteLater();
+		mQtPort = NULL;
+	}
+
 	// free serial port
 	GetEngine()->GetSerialPortManager()->ReleaseSerialPort(mPortName.AsChar());
-
-	// FIXME if we try to delete the serial port on destruction, and the BT device is gone, the main thread will hang 15 sec	
-	//mQtPort->deleteLater();
 }
 
 

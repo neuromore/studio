@@ -41,6 +41,12 @@ void Histogram::Init (uint32 numBins, double minValue, double maxValue)
 	mMaxValue	= maxValue;
 	mRange		= maxValue - minValue;
 
+	if (numBins == 0)
+	{
+		LogError("Histogram::Init(): numBins cannot be zero, using 1 instead");
+		numBins = 1;
+	}
+
 	mNumBins	= numBins;
 	mBinWidth	= mRange / numBins;
 	
@@ -114,7 +120,8 @@ uint32 Histogram::CalcBinIndex(double value) const
 	else if (value >= mMaxValue)
 		return mNumBins-1;
 
-	return (value-mMinValue) / mRange * mNumBins;
+	const uint32 index = (uint32)((value - mMinValue) / mRange * mNumBins);
+	return Min(index, mNumBins - 1);
 }
 
 

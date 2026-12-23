@@ -186,6 +186,14 @@ void StatisticsProcessor::Update()
 			default: break;
 		}
 
+		// While the session is paused the epoch is consumed but its statistic is discarded
+		// and the last value calculated while running is emitted instead. Without this a
+		// window that spans the pause would fold paused samples into a score.
+		if (IsFrozen() == true)
+			statisticValue = mLastStatisticValue;
+		else
+			mLastStatisticValue = statisticValue;
+
 		output->AddSample(statisticValue);
 	}
 }
@@ -216,12 +224,12 @@ double StatisticsProcessor::GetSampleRatio(uint32 inputPortIndex, uint32 outputP
 }
 
 
-uint32 StatisticsProcessor::GetNumStartupSamples (uint32 inputPortIndex) const 
+uint32 StatisticsProcessor::GetNumStartupSamples (uint32 inputPortIndex) const
 {
 	if (mSettings.mEpochMode == StatisticsSettings::ON)
 		return mSettings.mNumSamples;
 	else
-		return 1.0;
+		return 1;
 }
 
 const char* StatisticsProcessor::GetStatisticMethodName(EStatisticMethod method)

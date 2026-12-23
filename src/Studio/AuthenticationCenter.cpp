@@ -184,6 +184,9 @@ bool AuthenticationCenter::LoginUser()
 {
 	LogDetailedInfo("User login ...");
 
+	const ServerPreset& preset = GetBackendInterface()->GetNetworkAccessManager()->GetActiveServerPreset();
+	LogInfo("Login server: %s (url=%s, port=%i)", preset.mName.AsChar(), preset.mBackendUrl.AsChar(), preset.mBackendPort);
+
 	License license;
 	// show the user login window
 	if (mLastLoginFailed == true || license.Load(GetLicenseFilename().AsChar()) == false || license.mRememberMe == false || license.mUserId.IsEmpty() == true || license.mPassword.IsEmpty() == true)

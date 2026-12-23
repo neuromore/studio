@@ -527,7 +527,7 @@ void GraphRendererState::RenderState(StateMachine* stateMachine, State* state, Q
 	// border
 	const double borderWidth  = 2.0 * mShared->GetScreenScaling();
 	QPen borderPen = QPen(bgColor);
-	borderPen.setWidth(borderWidth * mShared->GetScreenScaling());
+	borderPen.setWidth(borderWidth);
 
 	//painter.drawRoundedRect( rect, GraphHelpers::GetBorderRadius(), GraphHelpers::GetBorderRadius() );
 

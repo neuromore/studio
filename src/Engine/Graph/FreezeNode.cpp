@@ -223,7 +223,7 @@ void FreezeNode::SetDelayByTime(double delayInSeconds)
 		}
 		else
 		{
-			mSettings.mDelayInSamples = 0.0;
+			mSettings.mDelayInSamples = 0;
 		}
 	}
 

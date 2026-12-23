@@ -125,6 +125,12 @@ LoginWindow::LoginWindow(QWidget* parent, const char* title, const char* firstLi
 	//spacingLayout->addWidget( mLogin );
 	connect(mLogin, SIGNAL(clicked()), this, SLOT(OnLogin()));
 
+	// show backend URL in bottom corner
+	const ServerPreset& preset = GetQtBaseManager()->GetBackendInterface()->GetNetworkAccessManager()->GetActiveServerPreset();
+	QLabel* serverLabel = new QLabel(preset.mBackendUrl.AsChar());
+	serverLabel->setStyleSheet("color: #888888; font-size: 9px; padding: 2px 6px;");
+	mainLayout->addWidget(serverLabel, 0, Qt::AlignRight | Qt::AlignBottom);
+
 	// avoid resizing
 	setSizeGripEnabled(false);
 	setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );

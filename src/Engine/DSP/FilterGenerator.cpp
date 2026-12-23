@@ -222,15 +222,25 @@ Filter::FilterCoefficients* FilterGenerator::ComputeCoefficientsIIR(Filter::Filt
 	// last step! compute normal form coefficients
 	Filter::FilterCoefficients* coeffs  = &settings->mCoefficients;// new Filter::FilterCoefficients(zPlane.mNumZeroes + 1, zPlane.mNumPoles + 1);
 	
+	// guard against division by zero in coefficient normalization
+	// Note: BilinearTransform guarantees zPlane.mNumZeroes == zPlane.mNumPoles,
+	// so both denominators are the same leading coefficient of botCoeffs.
+	const double leadingCoeff = botCoeffs[zPlane.mNumPoles].mReal;
+	if (Math::AbsD(leadingCoeff) < 1e-30)
+	{
+		LogError("FilterGenerator: degenerate filter - zero denominator in coefficient normalization");
+		return NULL;
+	}
+
 	coeffs->mNumZeroes = zPlane.mNumZeroes + 1;
 	coeffs->mZeroes.Resize (coeffs->mNumZeroes);
 	for (uint32 i = 0; i <= zPlane.mNumZeroes; ++i)
-		coeffs->mZeroes[i] = topCoeffs[i].mReal / botCoeffs[zPlane.mNumZeroes].mReal;
+		coeffs->mZeroes[i] = topCoeffs[i].mReal / leadingCoeff;
 
 	coeffs->mNumPoles = zPlane.mNumPoles + 1;
 	coeffs->mPoles.Resize (zPlane.mNumPoles+1);
 	for (uint32 i = 0; i <= zPlane.mNumPoles; ++i)
-		coeffs->mPoles[i] = botCoeffs[i].mReal / botCoeffs[zPlane.mNumPoles].mReal;
+		coeffs->mPoles[i] = botCoeffs[i].mReal / leadingCoeff;
 
 	// select correct gain, depending on filter type
 	double gain = 1.0;
@@ -364,7 +374,7 @@ void FilterGenerator::TransformPrototypeLowpass(Filter::FilterSettings* settings
 		{
 			// invert poles
 			for (uint32 i = 0; i < sPlane.mNumPoles; ++i)
-				sPlane.mPoles[i] = w1 / sPlane.mPoles[i];
+				sPlane.mPoles[i] = w2 / sPlane.mPoles[i];
 
 			// place as many zeroes as we have poles poles at (0,0)
 			sPlane.mNumZeroes = sPlane.mNumPoles;
@@ -389,6 +399,9 @@ void FilterGenerator::TransformPrototypeLowpass(Filter::FilterSettings* settings
 			for (uint32 i=0; i < N; ++i)
 			{ 
 				Complex hba = 0.5 * (sPlane.mPoles[i] * bw);
+
+				if (hba.Norm() < 1e-30)
+					hba = Complex(1e-15, 0.0);
 
 				// TODO VERIFY!
 				Complex temp = ComplexMath::Sqrt(1.0 - ComplexMath::Pow(Complex(w0) / hba, 2));
@@ -417,8 +430,12 @@ void FilterGenerator::TransformPrototypeLowpass(Filter::FilterSettings* settings
 			const double bw = w2-w1;
 			for (uint32 i=0; i < N; ++i)
 			{ 
+				if (sPlane.mPoles[i].Norm() < 1e-30) {
+					LogWarning("FilterGenerator: degenerate pole in bandstop transform");
+					sPlane.mPoles[i] = Complex(1e-15, 0.0);
+				}
 				Complex hba = 0.5 * (bw / sPlane.mPoles[i]);
-				
+
 				// TODO VERIFY!
 				Complex temp = ComplexMath::Sqrt(1.0 - ComplexMath::Pow(Complex(w0) / hba, 2));
 				sPlane.mPoles[i]   = hba * (1.0 + temp);

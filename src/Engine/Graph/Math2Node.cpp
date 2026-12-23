@@ -210,7 +210,7 @@ double Math2Node::CalculateRandomFloat(double x, double y)		{ return Core::Math:
 double Math2Node::CalculateMod(double x, double y)				{ if (Core::IsClose<double>(y, 0.0, Core::Math::epsilon) == false) return Core::Math::FModD(x, y); return 0.0f; }
 double Math2Node::CalculateMin(double x, double y)				{ return Core::Min<double>(x, y); }
 double Math2Node::CalculateMax(double x, double y)				{ return Core::Max<double>(x, y); }
-double Math2Node::CalculatePow(double x, double y)				{ if (Core::IsClose<double>(x, 0.0, Core::Math::epsilon) == true && y < 0.0f) return 0.0f; return Core::Math::PowD(x, y); }
+double Math2Node::CalculatePow(double x, double y)				{ if (Core::IsClose<double>(x, 0.0, Core::Math::epsilon) == true && y < 0.0) return 0.0; if (x < 0.0 && y != Core::Math::FloorD(y)) return 0.0; return Core::Math::PowD(x, y); }
 
 
 //-----------------------------------------------

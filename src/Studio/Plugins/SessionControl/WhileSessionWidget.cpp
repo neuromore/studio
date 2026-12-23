@@ -61,7 +61,7 @@ WhileSessionWidget::WhileSessionWidget(QWidget* parent, int buttonSize) : QWidge
 	mPreparing = new QLabel();
 	mPreparing->setText("Preparing");
 	QFont timeFont = mPreparing->font();
-	timeFont.setPixelSize(24);
+	timeFont.setPixelSize(QtBaseManager::ScaledPixelSize(24));
 	mPreparing->setFont(timeFont);
 	mPreparing->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 	rightVLayout->addWidget(mPreparing, 0, Qt::AlignCenter);
@@ -88,7 +88,7 @@ WhileSessionWidget::WhileSessionWidget(QWidget* parent, int buttonSize) : QWidge
 	// add the widgets for displaying points
 	mPointsLabel = new QLabel();
 	QFont pointsFont = mPointsLabel->font();
-	pointsFont.setPixelSize(24);
+	pointsFont.setPixelSize(QtBaseManager::ScaledPixelSize(24));
 	mPointsLabel->setFont(pointsFont);
 	rightVLayout->addWidget(mPointsLabel, 0, Qt::AlignCenter);
 

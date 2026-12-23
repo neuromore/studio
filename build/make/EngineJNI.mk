@@ -2,11 +2,22 @@
 include ../../deps/build/make/platforms/detect-host.mk
 
 NAME       = EngineJNI
+
+# Initialize BRANDING early (needed for OBJDIR)
+BRANDING_EXPLICIT := $(BRANDING)
+ifeq ($(BRANDING),)
+BRANDING = neuromore
+endif
+OUTNAME    = $(NAME)-$(BRANDING)
+
 INCDIR     = ../../deps/include/
 SRCDIR     = ../../src/$(NAME)
-OBJDIR    := $(OBJDIR)/$(NAME)
+OBJDIR    := $(OBJDIR)/$(NAME)-$(BRANDING)
 LIBDIRDEP  = ../../deps/build/make/$(LIBDIR)
 LIBDIRPRE  = ../../deps/prebuilt/$(TARGET_OS)/$(TARGET_ARCH)
+
+################################################################################################
+
 DEFINES   := $(DEFINES) \
              -DUNICODE \
              -DNEUROMORE_ENGINE_CPP_CALLBACK \
@@ -32,7 +43,7 @@ LINKLIBS  := $(LINKLIBS) \
              $(LIBDIRDEP)/oscpack$(SUFFIX)$(EXTLIB) \
              $(LIBDIRDEP)/kissfft$(SUFFIX)$(EXTLIB) \
              $(LIBDIRDEP)/zlib$(SUFFIX)$(EXTLIB) \
-             $(LIBDIR)/Engine$(SUFFIX)$(EXTLIB)
+             $(LIBDIR)/Engine-$(BRANDING)$(SUFFIX)$(EXTLIB)
 OBJS       = neuromoreEngineJni.o main.o
 JOBJS      = Java/com/neuromore/engine/ICallback.class \
              Java/com/neuromore/engine/Wrapper.class \
@@ -171,29 +182,42 @@ JOBJS := $(patsubst %,$(OBJDIR)/%,$(JOBJS))
 
 $(OBJDIR)/neuromoreEngine.o:
 	@echo [CXX] $(OBJDIR)/neuromoreEngine.o
+	@$(call mkdir,$(OBJDIR))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) \
 	  -c $(SRCDIR)/../Engine/neuromoreEngine.cpp \
 	  -o $(OBJDIR)/neuromoreEngine.o
 
 $(OBJDIR)/%.o:
 	@echo [CXX] $@
+	@$(call mkdir,$(dir $@))
 	$(CXX) $(CPUFLAGS) $(DEFINES) $(INCLUDES) $(CXXFLAGS) -c $(@:$(OBJDIR)%.o=$(SRCDIR)%.cpp) -o $@
 
 $(OBJDIR)/%.class:
 	@echo [JVC] $@
+	@$(call mkdir,$(dir $@))
 	$(JAVAC) -sourcepath $(SRCDIR)/Java -d $(OBJDIR)/Java $(@:$(OBJDIR)%.class=$(SRCDIR)%.java)
 
 .DEFAULT_GOAL := build
 
-build: $(OBJDIR)/neuromoreEngine.o $(OBJS) $(JOBJS) 
-	@echo [LNK] $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTDLL)
-	$(LINK) $(LINKFLAGS) $(LINKPATH) $(OBJDIR)/neuromoreEngine.o $(OBJS) $(LINKLIBS) -o $(LIBDIR)/$(NAME)$(SUFFIX)$(EXTDLL)
-	@echo [JAR] $(LIBDIR)/$(NAME)$(SUFFIX).jar
-	$(JAR) cf $(LIBDIR)/$(NAME)$(SUFFIX).jar -C $(OBJDIR)/Java .
+build: $(OBJDIR)/neuromoreEngine.o $(OBJS) $(JOBJS)
+	@echo [LNK] $(LIBDIR)/$(OUTNAME)$(SUFFIX)$(EXTDLL)
+	@$(call mkdir,$(LIBDIR))
+	$(LINK) $(LINKFLAGS) $(LINKPATH) $(OBJDIR)/neuromoreEngine.o $(OBJS) $(LINKLIBS) -o $(LIBDIR)/$(OUTNAME)$(SUFFIX)$(EXTDLL)
+	@echo [JAR] $(LIBDIR)/$(OUTNAME)$(SUFFIX).jar
+	$(JAR) cf $(LIBDIR)/$(OUTNAME)$(SUFFIX).jar -C $(OBJDIR)/Java .
 
 clean:
+	@echo [CLN] $(NAME)
 	-$(call deletefiles,$(OBJDIR),*.o)
 	-$(call deletefiles,$(OBJDIR),*.class)
-	-$(call deletefiles,$(LIBDIR),$(NAME)$(SUFFIX)$(EXTDLL))
-	-$(call deletefiles,$(LIBDIR),$(NAME)$(SUFFIX)$(EXTPDB))
-	-$(call deletefiles,$(LIBDIR),$(NAME)$(SUFFIX).jar)
+ifeq ($(BRANDING_EXPLICIT),)
+	@echo [CLN] All brandings
+	-$(call deletefiles,$(LIBDIR),$(NAME)-neuromore$(SUFFIX)$(EXTDLL))
+	-$(call deletefiles,$(LIBDIR),$(NAME)-neuromore$(SUFFIX)$(EXTPDB))
+	-$(call deletefiles,$(LIBDIR),$(NAME)-neuromore$(SUFFIX).jar)
+else
+	@echo [CLN] $(BRANDING) branding only
+	-$(call deletefiles,$(LIBDIR),$(OUTNAME)$(SUFFIX)$(EXTDLL))
+	-$(call deletefiles,$(LIBDIR),$(OUTNAME)$(SUFFIX)$(EXTPDB))
+	-$(call deletefiles,$(LIBDIR),$(OUTNAME)$(SUFFIX).jar)
+endif

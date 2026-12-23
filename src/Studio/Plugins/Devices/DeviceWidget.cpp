@@ -78,7 +78,11 @@ void DeviceWidget::Init()
 
 		// scale and apply icon
 		QPixmap icon(iconFilename.AsChar());
+	#ifdef NEUROMORE_PLATFORM_WINDOWS
+		icon = icon.scaledToWidth(80, Qt::TransformationMode::SmoothTransformation);
+	#else
 		icon = icon.scaledToWidth(160, Qt::TransformationMode::SmoothTransformation);
+	#endif
 		mDeviceIcon->setPixmap(icon);
 	}
 	else

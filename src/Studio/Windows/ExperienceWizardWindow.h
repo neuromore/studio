@@ -47,7 +47,12 @@
 #include <QPushButton>
 #include <QTableWidget>
 #include <QListWidget>
+#include <QHash>
 #include <User.h>
+
+class ParametersWidget;
+class QGroupBox;
+class QFormLayout;
 
 
 // window to select and quick configure a classifier into an experience for a user
@@ -105,6 +110,12 @@ class ExperienceWizardWindow : public QDialog
       void CreateChannelSelectorListItem(QListWidget& list, const char* channel, const char* band);
       uint32 HasChannelSelectorListItem(QListWidget& list, const char* channel, const char* band);
 
+      void RebuildParametersSection();
+      void RebuildChannelNameFieldsFromFeedbackNodes();
+      void CollectConfigurableFeedbackChannelSlots(Core::Array<uint32>& outSlots) const;
+      void ApplyCustomFeedbackNamesToGraph();
+      void SyncParameterValueAttributesForSettings();
+
    private:
       const User                      mUser;
       Core::String                    mFolderId;
@@ -139,6 +150,12 @@ class ExperienceWizardWindow : public QDialog
       QTableWidgetItem        mHeaderType;
       QTableWidgetItem        mHeaderName;
       QTableWidgetItem        mHeaderEdit;
+      QGroupBox*              mChannelNamesGroup;
+      QFormLayout*            mChannelNamesLayout;
+      Core::Array<uint32>     mChannelNameSlots;
+      QHash<uint32, QLineEdit*> mChannelNameEdits;
+      QWidget*                mParametersHost;
+      ParametersWidget*       mParametersWidget;
       QPushButton             mCreateButton;
 };
 

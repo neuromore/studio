@@ -95,7 +95,9 @@ void EEGElectrodesWidget::paintGL()
 
 void EEGElectrodesWidget::GetSensorRenderInfo(Sensor* sensor, float halfHeadWidth, float halfHeadHeight, const Vector2& screenCenter, QColor* outBrushColor, QColor* outPenColor, QRectF* outRectF, QRect* outRect, QPointF* outCircleCenter)
 {
-	const float circleRadius = 10.0f * devicePixelRatioF();
+	// scale circle radius relative to widget size (12px base, designed for 256px widget)
+	const float widgetScale = width() / 256.0f;
+	const float circleRadius = widgetScale * 12.0f * devicePixelRatioF();
 
 	// get the contact quality color for the given sensor
 	const Color contactQualityColor = sensor->GetContactQualityColor();
@@ -292,8 +294,9 @@ void EEGElectrodesWidget::RenderCallback::Render(uint32 index, bool isHighlighte
 
 		RenderSphere(Vector3(circleCenter.x(), circleCenter.y(), -10), (float)rect.width()*0.5f, Color(brushColor.redF(), brushColor.greenF(), brushColor.blueF()));
 
-		// draw the sensor name
-		RenderText( sensor->GetName(), mParent->GetDefaultFontSize() * mParent->devicePixelRatioF(), penColor, circleCenter.x(), circleCenter.y(), OpenGLWidget::ALIGN_MIDDLE | OpenGLWidget::ALIGN_CENTER );
+		// draw the sensor name (scale font with widget size)
+		const float widgetScale = mParent->width() / 256.0f;
+		RenderText( sensor->GetName(), mParent->GetDefaultFontSize() * widgetScale * mParent->devicePixelRatioF(), penColor, circleCenter.x(), circleCenter.y(), OpenGLWidget::ALIGN_MIDDLE | OpenGLWidget::ALIGN_CENTER );
 	}
 
 	mParent->glEnable(GL_DEPTH_TEST);

@@ -157,7 +157,7 @@ void StatisticsNode::OnAttributesChanged()
 		((mSettings.mSetByTime == true && mSettings.mIntervalDuration == duration) ||
 		 (mSettings.mSetByTime == false && mSettings.mNumSamples == size) ) &&
 		 methodID == (uint32)mSettings.mMethod       &&
-		 percentile == (uint32)mSettings.mPercentile &&
+		 percentile == mSettings.mPercentile         &&
 		 epochMode == (uint32)mSettings.mEpochMode	 &&
 		 zeroPadding == mSettings.mZeroPadding	)
 	{

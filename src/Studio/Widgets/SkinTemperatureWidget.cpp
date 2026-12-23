@@ -72,7 +72,7 @@ SkinTemperatureWidget::SkinTemperatureWidget(QWidget* parent) : QWidget(parent)
 	mTemperatureLabel->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Fixed );
 	mTemperatureLabel->setStyleSheet("QLabel { color : white; }");
 	QFont temperatureFont = mTemperatureLabel->font();
-	temperatureFont.setPixelSize(30);
+	temperatureFont.setPixelSize(QtBaseManager::ScaledPixelSize(30));
 	mTemperatureLabel->setFont(temperatureFont);
 	hLayout->addWidget( mTemperatureLabel, 0, Qt::AlignCenter );
 

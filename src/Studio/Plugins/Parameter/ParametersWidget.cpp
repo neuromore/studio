@@ -33,6 +33,7 @@ using namespace Core;
 ParametersWidget::ParametersWidget(QWidget* parent) : QScrollArea(parent)
 {
 	mClassifier = NULL;
+	mRegisterEventHandler = true;
 
 	setObjectName("TransparentWidget");
 	setHorizontalScrollBarPolicy( Qt::ScrollBarAlwaysOff );
@@ -70,10 +71,48 @@ ParametersWidget::ParametersWidget(QWidget* parent) : QScrollArea(parent)
 }
 
 
+ParametersWidget::ParametersWidget(QWidget* parent, Classifier* classifier) : QScrollArea(parent)
+{
+	mClassifier = NULL;
+	mRegisterEventHandler = false;
+
+	setObjectName("TransparentWidget");
+	setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+	setWidgetResizable(true);
+
+	QWidget* mainWidget = new QWidget();
+	setWidget(mainWidget);
+
+	mMainLayout = new QVBoxLayout();
+	mMainLayout->setMargin(3);
+	mMainLayout->setSpacing(1);
+	mainWidget->setLayout(mMainLayout);
+
+	mInfoLabel = new QLabel("No parameters in classifier");
+	mInfoLabel->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
+	mInfoLabel->setAlignment(Qt::AlignCenter);
+
+	mSpacerWidget = new QWidget();
+	mSpacerWidget->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::MinimumExpanding);
+	mSpacerWidget->setObjectName("TransparentWidget");
+
+	ReInit(classifier);
+	show();
+}
+
+
 // destructor
 ParametersWidget::~ParametersWidget()
 {
-	CORE_EVENTMANAGER.RemoveEventHandler(this);
+	if (mRegisterEventHandler)
+		CORE_EVENTMANAGER.RemoveEventHandler(this);
+}
+
+
+void ParametersWidget::CommitParameterValues()
+{
+	ApplyParameters();
 }
 
 

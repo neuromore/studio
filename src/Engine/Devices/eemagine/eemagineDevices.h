@@ -53,6 +53,7 @@ public:
    // impedance test provides contact quality
    bool HasEegContactQualityIndicator() override { return IsTestRunning(); }
    double GetImpedance(uint32 neuroSensorIndex) override;
+   bool HasImpedanceMeasurement() const override { return true; }
 
    inline double GetSampleRemainder() { return mSampleRemainder; }
    inline void SetSampleRemainder(double v) { mSampleRemainder = v; }

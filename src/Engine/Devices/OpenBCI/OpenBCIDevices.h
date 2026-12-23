@@ -137,6 +137,7 @@ public:
    void CreateElectrodes() override;
 
    inline double GetImpedance(uint32 idx) override { return mImpedances[idx].imp; }
+   inline bool HasImpedanceMeasurement() const override { return true; }
    inline void AddSample(uint32 idx, double v) override
    {
       mSensors[idx]->AddQueuedSample(v);
@@ -171,6 +172,7 @@ public:
    void CreateElectrodes() override;
 
    inline double GetImpedance(uint32 idx) override { return mImpedances[idx].imp; }
+   inline bool HasImpedanceMeasurement() const override { return true; }
    inline void AddSample(uint32 idx, double v) override
    {
       mSensors[idx]->AddQueuedSample(v);

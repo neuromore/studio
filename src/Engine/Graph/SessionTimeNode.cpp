@@ -122,6 +122,8 @@ void SessionTimeNode::Reset()
 
 	mClock.Stop();
 	mClock.Reset();
+
+	mNumPausedSamples = 0;
 }
 
 
@@ -159,6 +161,8 @@ void SessionTimeNode::Start(const Time& elapsed)
 	mClock.SetFrequency(sampleRate);
 	mClock.SetStartTime(elapsed);
 	mClock.Start();
+
+	mNumPausedSamples = 0;
 }
 
 
@@ -206,17 +210,34 @@ void SessionTimeNode::GenerateSamples()
 
 	uint32 sampleCounter = mSensor.GetChannel()->GetSampleCounter();
 
+	// Session time must not run on while the session is paused, otherwise anything driven
+	// by it keeps advancing through the pause. Samples are still produced at the normal
+	// rate so nothing downstream starves, they just repeat the time the pause started at.
+	const bool isPaused = (mParentGraph != NULL && mParentGraph->IsPaused());
+
 	// create samples
 	for (uint32 i=0; i<numNewSamples; ++i)
 	{
-		const double time = sampleCounter * sampleTimeDelta;
+		// Number of samples generated so far that count as training time. The paused count
+		// is only advanced after this, because the pause starts at the current time rather
+		// than one sample before it. Both counters advance together from zero so the
+		// subtraction cannot wrap, but it is clamped anyway: an underflow here would put
+		// the session hours into the future.
+		const uint32 numRunningSamples = (sampleCounter > mNumPausedSamples)
+			? (sampleCounter - mNumPausedSamples)
+			: 0;
+
+		const double time = numRunningSamples * sampleTimeDelta;
+
+		if (isPaused == true)
+			mNumPausedSamples++;
 
 		// calculate the sin of the current time value
 		const double value = time * factor;
 
 		// add the sample
 		mSensor.AddQueuedSample(value);
-		
+
 		sampleCounter++;
 	}
 }

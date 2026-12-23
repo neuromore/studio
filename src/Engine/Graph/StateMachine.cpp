@@ -45,7 +45,7 @@ StateMachine::StateMachine(Graph* parentGraph) : Graph(parentGraph)
 	SetName("State Machine");
 
 	mIsDirty			= false;
-	mIsRunning			= true;// FIXME: false; ??
+	mIsRunning			= true;  // Starts in running state; call Stop() to pause initially
 	mExitStatus			= 0;
 	mAssetsInitialized	= false;
 }
@@ -104,7 +104,7 @@ void StateMachine::Pause()
 	if (mIsRunning == false)
 		return;
 
-	mIsRunning = true;
+	mIsRunning = false;
 
 	// TODO iterate over all child-statemachines and (un)pause them
 
@@ -118,7 +118,7 @@ void StateMachine::Continue()
 	if (mIsRunning == true)
 		return;
 
-	mIsRunning = false;
+	mIsRunning = true;
 
 	// TODO iterate over all child-statemachines and (un)pause them
 
@@ -332,8 +332,9 @@ void StateMachine::CheckConditions(State* sourceState)
 		if (sourceState->CanExit(curTransition) == false)
 			continue;
 
-		// make sure target state can enter
-		if (curTransition->GetTargetState()->CanEnter(sourceState, curTransition) == false)
+		// make sure target state exists and can enter
+		State* targetState = curTransition->GetTargetState();
+		if (targetState == NULL || targetState->CanEnter(sourceState, curTransition) == false)
 			continue;
 
 		// start transition if it is ready (if the conditions evaluate to true) and it is not already transitioning
@@ -642,7 +643,7 @@ void StateMachine::Reset()
 	// reset all states and transitions
 	Graph::Reset();
 
-	mIsRunning = true;// FIXME: false; should be default
+	mIsRunning = true;  // Reset keeps machine in running state for continuity
 	mExitStatus = 0;  
 
 	// TODO test if we can remove this

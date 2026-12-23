@@ -101,6 +101,7 @@ class ENGINE_API ViewNode : public SPNode
 
 		// get the enable flag
 		bool GetEnableValue() const												{ return mEnableValue; }
+		bool HasEnableValueChanged() const										{ return mEnableValue != mPrevEnableValue; }
 		
 		// get input channels
 		uint32 GetNumDoubleChannels();
@@ -137,6 +138,7 @@ class ENGINE_API ViewNode : public SPNode
 		Core::Array<double>	mRangesMax;
 
 		bool				mEnableValue;
+		bool				mPrevEnableValue;
 		double				mFixedLengthDuration;
 
 

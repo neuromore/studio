@@ -57,6 +57,15 @@ void FileDownloader::Init(QUrl downloadFromUrl, const char* saveToFilename, Mode
 		{
 			mSaveToFilename		= FromQtString(saveToFilename);
 
+			// Security: reject path traversal attempts
+			if (mSaveToFilename.Contains("..") == true)
+			{
+				LogError( "FileDownloader(): Rejected path traversal in filename '%s'.", mSaveToFilename.AsChar() );
+				mSaveToFilename.Clear();
+				mSaveToTempFilename.Clear();
+				break;
+			}
+
 			mSaveToTempFilename	= mSaveToFilename;
 			mSaveToTempFilename.RemoveFileExtension();
 			mSaveToTempFilename += ".tmp";
@@ -94,7 +103,7 @@ void FileDownloader::Start()
 		if (mFile->open(QIODevice::WriteOnly) == false)
 		{
 			LogWarning( "FileDownloader::Start(): Cannot open file '%s' for writing.", mSaveToFilename.AsChar() );
-			mFile->close();
+			// Note: Don't call close() on file that failed to open
 			mFile->deleteLater();
 			mFile = NULL;
 		}
@@ -102,9 +111,6 @@ void FileDownloader::Start()
 
 	// create ssl configuration
 	QSslConfiguration sslconf = QSslConfiguration::defaultConfiguration();
-#ifndef NEUROMORE_BACKEND_VERIFY_CERT
-	sslconf.setPeerVerifyMode(QSslSocket::PeerVerifyMode::VerifyNone);
-#endif
 
 	// create network request
 	QNetworkRequest request(mDownloadFromUrl);

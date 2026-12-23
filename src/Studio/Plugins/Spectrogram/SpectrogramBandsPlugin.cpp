@@ -255,9 +255,9 @@ void SpectrogramBandsPlugin::ChannelBandsDataProxy::Update()
 	{
 		Channel<double>* channel = mChannels[c];
 		Channel<Spectrum>* output = mSpectrumAnalyzers[c]->GetOutput()->AsType<Spectrum>();
-		
+
 		if (output->GetNumSamples() == 0)
-			continue; 
+			continue;
 
 		const Spectrum* spectrum = &output->GetLastSample();
 
@@ -271,9 +271,9 @@ void SpectrogramBandsPlugin::ChannelBandsDataProxy::Update()
 			FrequencyBand* band = GetEngine()->GetSpectrumAnalyzerSettings()->GetFrequencyBand(b);
 
 			if (mConvertToDezibel == true)
-				bandMagnitude = spectrum->GetFrequencyDecibels(band->CalcMagnitude(spectrum) / numBins);
+				bandMagnitude = spectrum->GetFrequencyDecibels(band->CalcMagnitude(spectrum));
 			else
-				bandMagnitude = band->CalcMagnitude(spectrum) / numBins;
+				bandMagnitude = band->CalcMagnitude(spectrum);
 
 			(*row)[b].setValue(bandMagnitude);
 

@@ -67,6 +67,11 @@ class Spectrogram2DPlugin : public Plugin
 		void SetAverageInterval(double length);
 		void SetHorizontalView(bool horizontalView)									{ if (mSpectrumWidget != NULL) mSpectrumWidget->SetHorizontalView(horizontalView); }
 		inline bool GetHorizontalView() const										{ return GetBoolAttributeByName("horizontalView"); }
+		inline bool GetAutoScale() const											{ return GetBoolAttributeByName("autoScale"); }
+		inline double GetMaxAmplitude() const										{ return GetFloatAttributeByName("maxAmplitude"); }
+		inline double GetHighPassFrequency() const									{ return GetFloatAttributeByName("highPassFreq"); }
+		inline bool GetNotch50() const												{ return GetBoolAttributeByName("notch50"); }
+		inline bool GetNotch60() const												{ return GetBoolAttributeByName("notch60"); }
 		
 	private slots:
 		void OnChannelSelectionChanged();
@@ -75,6 +80,7 @@ class Spectrogram2DPlugin : public Plugin
 	private:
 		void enableHorizontalViewCheckbox(bool enable);
 		void udpateSelectedChannels();
+		void ApplyDisplayFilters(Spectrum& spectrum) const;
 	
 	private:
 		// selected channels

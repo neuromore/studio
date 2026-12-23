@@ -1,0 +1,12 @@
+# Build output directories - only track empty folders via .gitkeep
+# Everything else inside is generated during build
+
+# Ignore all files in bin, lib, obj except .gitkeep
+bin/**
+!bin/.gitkeep
+
+lib/**
+!lib/.gitkeep
+
+obj/**
+!obj/.gitkeep

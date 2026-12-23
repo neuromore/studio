@@ -65,13 +65,25 @@ Studio-dist:
 	@echo [DST] Studio
 	+@make -s -C ./build/make/ -f Studio.mk dist
 
+Tests:
+	@echo [BLD] Tests
+	+@make -s -C ./build/make/ -f Tests.mk
+
+Tests-clean:
+	@echo [CLN] Tests
+	+@make -s -C ./build/make/ -f Tests.mk clean
+
+Tests-run:
+	@echo [RUN] Tests
+	+@make -s -C ./build/make/ -f Tests.mk run
+
 ##################################################################################
 
-all: Engine EngineLIB QtBase Studio 
-clean: Engine-clean EngineLIB-clean QtBase-clean Studio-clean 
+all: Engine EngineLIB QtBase Studio
+clean: Engine-clean EngineLIB-clean QtBase-clean Studio-clean
 dist: Studio-dist
 
 ##################################################################################
 
-.PHONY : all
+.PHONY : all Tests Tests-clean Tests-run
 .DEFAULT_GOAL := all

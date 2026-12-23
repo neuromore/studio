@@ -50,11 +50,11 @@ class ENGINE_API Complex
 		Complex operator+ (const Complex& other) const							{ return Complex(mReal + other.mReal, mImag + other.mImag); }
 		Complex operator- (const Complex& other) const							{ return Complex(mReal - other.mReal, mImag - other.mImag); }
 		Complex operator* (const Complex& other) const							{ return Complex(mReal * other.mReal - mImag * other.mImag, mReal * other.mImag + mImag * other.mReal); }
-		Complex operator/ (const Complex& other) const							{ const double denominator = other.mReal * other.mReal + other.mImag * other.mImag; return Complex((mReal * other.mReal + mImag * other.mImag) / denominator, (mImag * other.mReal - mReal * other.mImag) / denominator); }
+		Complex operator/ (const Complex& other) const							{ const double denominator = other.mReal * other.mReal + other.mImag * other.mImag; if (Math::AbsD(denominator) < Math::epsilon) return Complex(0.0, 0.0); return Complex((mReal * other.mReal + mImag * other.mImag) / denominator, (mImag * other.mReal - mReal * other.mImag) / denominator); }
 		Complex& operator+= (const Complex& other)								{ mReal += other.mReal; mImag += other.mImag; return *this; }
 		Complex& operator-= (const Complex& other)								{ mReal -= other.mReal; mImag -= other.mImag; return *this; }
 		Complex& operator*= (const Complex& other)								{ const double temp = mReal; mReal = mReal * other.mReal - mImag * other.mImag; mImag = mImag * other.mReal + temp * other.mImag; return *this; }
-		Complex& operator/= (const Complex& other)								{ const double denominator = other.mReal * other.mReal + other.mImag * other.mImag; const double temp = mReal; mReal = (mReal * other.mReal + mImag * other.mImag) / denominator; mImag = (mImag * other.mReal - temp * other.mImag) / denominator; return *this; }
+		Complex& operator/= (const Complex& other)								{ const double denominator = other.mReal * other.mReal + other.mImag * other.mImag; if (Math::AbsD(denominator) < Math::epsilon) { mReal = 0.0; mImag = 0.0; return *this; } const double temp = mReal; mReal = (mReal * other.mReal + mImag * other.mImag) / denominator; mImag = (mImag * other.mReal - temp * other.mImag) / denominator; return *this; }
 		Complex& operator++ ()													{ ++mReal; return *this; }
 		Complex operator++ (int)												{ Complex temp(*this); ++mReal; return temp; }
 		Complex& operator-- ()													{ --mReal; return *this; }
@@ -62,16 +62,16 @@ class ENGINE_API Complex
 		Complex operator+ (const double val) const								{ return Complex(mReal + val, mImag); }
 		Complex operator- (const double val) const								{ return Complex(mReal - val, mImag); }
 		Complex operator* (const double val) const								{ return Complex(mReal * val, mImag * val); }
-		Complex operator/ (const double val) const								{ return Complex(mReal / val, mImag / val); }
+		Complex operator/ (const double val) const								{ if (Math::AbsD(val) < Math::epsilon) return Complex(0.0, 0.0); return Complex(mReal / val, mImag / val); }
 		Complex& operator+= (const double val)									{ mReal += val; return *this; }
 		Complex& operator-= (const double val)									{ mReal -= val; return *this; }
 		Complex& operator*= (const double val)									{ mReal *= val; mImag *= val; return *this; }
-		Complex& operator/= (const double val)									{ mReal /= val; mImag /= val; return *this; }
+		Complex& operator/= (const double val)									{ if (Math::AbsD(val) >= Math::epsilon) { mReal /= val; mImag /= val; } else { mReal = 0.0; mImag = 0.0; } return *this; }
 
 		friend Complex operator+ (const double left, const Complex& right)		{ return Complex(left + right.mReal, right.mImag); }
 		friend Complex operator- (const double left, const Complex& right)		{ return Complex(left - right.mReal, -right.mImag); }
 		friend Complex operator* (const double left, const Complex& right)		{ return Complex(left * right.mReal, left * right.mImag); }
-		friend Complex operator/ (const double left, const Complex& right)		{ const double denominator = right.mReal * right.mReal + right.mImag * right.mImag; return Complex(left * right.mReal / denominator, -left * right.mImag / denominator); }
+		friend Complex operator/ (const double left, const Complex& right)		{ const double denominator = right.mReal * right.mReal + right.mImag * right.mImag; if (Math::AbsD(denominator) < Math::epsilon) return Complex(0.0, 0.0); return Complex(left * right.mReal / denominator, -left * right.mImag / denominator); }
 
 		// boolean operators
 		//bool operator== (const Complex &other) const							{ return mReal == other.mReal && mImag == other.mImag; }
@@ -231,7 +231,7 @@ class ComplexMath
 
 		static inline bool IsNaN(const Complex& z)
 		{
-			return std::isnan(z.mReal) || std::isinf(z.mImag);
+			return std::isnan(z.mReal) || std::isnan(z.mImag);
 		}
 
 };

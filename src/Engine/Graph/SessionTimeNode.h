@@ -88,6 +88,12 @@ class ENGINE_API SessionTimeNode : public InputNode
 
 	private:
 		Sensor			mSensor;	// holds output channel
+
+		// Number of samples generated while the session was paused. The emitted time is the
+		// sample counter minus this, so session time excludes pauses the same way
+		// Session::GetElapsedTime() does, while the channel keeps producing samples at a
+		// constant rate so nothing downstream starves.
+		uint32			mNumPausedSamples = 0;
 		ClockGenerator	mClock;		// for creating aequidistant samples
 };
 

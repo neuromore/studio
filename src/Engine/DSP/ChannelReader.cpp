@@ -219,7 +219,7 @@ void ChannelReader::Update()
 	// normal operation : just forward number of new samples
 	const uint32 numNewSamples = mChannel->GetNumNewSamples();
 	mNumNewSamples += numNewSamples;
-	mNumSamplesReceived += mNumNewSamples;
+	mNumSamplesReceived += numNewSamples;
 
 	//if (mHasStarted == false)
 	//{

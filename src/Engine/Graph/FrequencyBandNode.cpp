@@ -133,8 +133,8 @@ void FrequencyBandNode::Update(const Time& elapsed, const Time& delta)
 				mSettings.mBand.SetMaxFrequency( maxFreq );
 				settingsChanged = true;
 				ChannelReader* reader = mInputReader.FindReader(maxFreqChannel);
-				CORE_ASSERT(reader != NULL);
-				reader->Flush();
+				if (reader != NULL)
+					reader->Flush();
 			}
 		}
 
@@ -147,8 +147,8 @@ void FrequencyBandNode::Update(const Time& elapsed, const Time& delta)
 				mSettings.mBand.SetMinFrequency( minFreq );
 				settingsChanged = true;
 				ChannelReader* reader = mInputReader.FindReader(minFreqChannel);
-				CORE_ASSERT(reader != NULL);
-				reader->Flush();
+				if (reader != NULL)
+					reader->Flush();
 			}
 		}
 

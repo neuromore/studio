@@ -166,14 +166,14 @@ bool Graph::RemoveNode(Node* node)
 	mObjects.RemoveByValue(node);
 	// TODO remove from child graph list if node is a graph
 
-	// delete the node from memory
-	delete nodeToRemove;
-
-	// graph callback
+	// graph callback - MUST be called before deletion
 	OnGraphModified(this, nodeToRemove);
 
-	// fire post events
+	// fire post events - MUST be emitted before deletion
 	EMIT_EVENT( OnNodeRemoved(this, nodeToRemove) );
+
+	// delete the node from memory
+	delete nodeToRemove;
 
 	// set the dirty flag
 	SetIsDirty(true);
@@ -368,13 +368,14 @@ void Graph::RemoveConnection(Connection* connection)
 	mConnections.Remove(index);
 	mObjects.RemoveByValue(connection);
 
-	delete connection;
-
-	// graph callback
+	// graph callback - MUST be called before deletion
 	OnGraphModified(this, connection);
 
-	// fire post events
+	// fire post events - MUST be emitted before deletion
 	EMIT_EVENT( OnConnectionRemoved(this, connection) );
+
+	// delete the connection from memory
+	delete connection;
 
 	// set the dirty flag
 	SetIsDirty(true);
@@ -685,7 +686,11 @@ bool Graph::ApplySettings(const GraphSettings& settings)
 		// graph's attributes
 		const uint32 graphAttribute = FindAttributeIndexByInternalName(attributeName);
 		if (graphAttribute != CORE_INVALIDINDEX32)
-			GetAttributeValue(graphAttribute)->InitFromString(settings.GetValue(i));
+		{
+			Attribute* graphAttrValue = GetAttributeValue(graphAttribute);
+			if (graphAttrValue != NULL)
+				graphAttrValue->InitFromString(settings.GetValue(i));
+		}
 
 		// find matching object in graph
 		for (uint32 j=0; j<numObjects; ++j)
@@ -710,6 +715,8 @@ bool Graph::ApplySettings(const GraphSettings& settings)
 					continue;
 
 				Attribute* attribute = object->GetAttributeValue(attributeIndex);
+				if (attribute == NULL)
+					continue;
 
 				String before; attribute->ConvertToString(before);
 				LogDebug("GraphSettings: Changing value of attribute '%s' (in object '%s') from '%s' to '%s'", attributeName, object->GetName(), before.AsChar(), settings.GetValue(i));

@@ -79,7 +79,7 @@ class ENGINE_API FFT
 		
 #ifdef USE_KISSFFT
 		kiss_fft_cfg				mPlan;
-		//kiss_fft_cfg				mInversePlan;
+		kiss_fft_cfg				mInversePlan;
 		Core::Array<Core::Complex>	mComplexInput;		// complex input or output buffer for FFT/IFFT
 		Core::Array<Core::Complex>	mComplexOutput;		// complex input or output buffer for FFT/IFFT
 #endif

@@ -37,10 +37,15 @@ ImpedanceTestWidget::Threshold ImpedanceTestWidget::Thresholds[] = {
 };
 
 // constructor
-ImpedanceTestWidget::ImpedanceTestWidget(BciDevice* device, QWidget* parent) : QWidget(parent), 
+ImpedanceTestWidget::ImpedanceTestWidget(BciDevice* device, QWidget* parent) : QWidget(parent),
 	mImpedanceThreshold(&ImpedanceTestWidget::Thresholds[DEFAULTPROFILE]),
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mPixmapPass(GetQtBaseManager()->FindIcon("Images/Icons/SuccessCircled.png").pixmap(13, 13)),
+	mPixmapFail(GetQtBaseManager()->FindIcon("Images/Icons/FailCircled.png").pixmap(13, 13))
+#else
 	mPixmapPass(GetQtBaseManager()->FindIcon("Images/Icons/SuccessCircled.png").pixmap(20, 20)),
 	mPixmapFail(GetQtBaseManager()->FindIcon("Images/Icons/FailCircled.png").pixmap(20, 20))
+#endif
 {
 	mDevice = device;
 
@@ -111,6 +116,7 @@ void ImpedanceTestWidget::UpdateInterface()
    Classifier*  classifier = GetEngine()->GetActiveClassifier();
    const uint32 numSensors = mDevice->GetNumNeuroSensors();
    const uint32 numUsedSensors = classifier ? classifier->GetNumUsedSensors() : 0U;
+   const bool   hasImpedance = mDevice->HasImpedanceMeasurement();
 
    bool testok = true;
 
@@ -120,8 +126,31 @@ void ImpedanceTestWidget::UpdateInterface()
       double  impedance = mDevice->GetImpedance(i);
       bool    isused = classifier && classifier->IsSensorUsed(sensor);
 
+      // Impedances are only meaningful while the device is actually streaming, so a
+      // channel that is not delivering samples right now is reported as no signal rather
+      // than as a perfect contact.
+      //
+      // GetNumSamples on its own is not enough. It only ever grows, so it catches a
+      // channel that never streamed but not one that streamed and then died - that keeps
+      // its historical count, reads 0.0 impedance, and would be shown as a clean
+      // electrode. IsActive is the live check: it goes false once no sample has arrived
+      // for two seconds.
+      //
+      // hasImpedance guards against a device that reports contact quality but never
+      // measures impedance: BciDevice::GetImpedance() then returns a constant 0.0, which
+      // is indistinguishable from a perfect contact. Every device reaching this widget
+      // has a test mode and does measure, so this only ever matters if a new one does not.
+      const Channel<double>* channel = sensor->GetChannel();
+      const bool hasReading = hasImpedance && channel != NULL && channel->GetNumSamples() > 0 && channel->IsActive();
+
       // update contact quality on sensor based on selected thresholds
-      if      (impedance <  minthreshold)                sensor->SetContactQuality(Sensor::CONTACTQUALITY_NO_SIGNAL);
+      //
+      // A reading below the floor means a perfect contact, not a missing one: the device
+      // computes impedance from the signal deviation and clamps the result at zero, so a
+      // clean electrode lands on exactly 0.0. A genuinely disconnected electrode floats
+      // instead and produces a large impedance, which falls through to the last branch.
+      if      (!hasReading)                             sensor->SetContactQuality(Sensor::CONTACTQUALITY_NO_SIGNAL);
+      else if (impedance <  minthreshold)               sensor->SetContactQuality(Sensor::CONTACTQUALITY_EXCELLENT);
       else if (impedance <= mImpedanceThreshold->green)  sensor->SetContactQuality(Sensor::CONTACTQUALITY_GOOD);
       else if (impedance <= mImpedanceThreshold->yellow) sensor->SetContactQuality(Sensor::CONTACTQUALITY_FAIR);
       else if (impedance <= mImpedanceThreshold->orange) sensor->SetContactQuality(Sensor::CONTACTQUALITY_POOR);

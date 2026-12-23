@@ -194,6 +194,7 @@ void Spectrogram2DWidget::RenderCallback::Render(uint32 index, bool isHighlighte
 		for (uint32 i=0; i<numSpectrums; ++i)
 		{
 			const SpectrumElement& currentElement = mParentWidget->mSpectrums[i];
+			if (currentElement.mSpectrum == NULL) continue;
 			const double spectrumMax = currentElement.mSpectrum->CalcMaxBin(minBinIndex, numBins-1);
 			max = Max<double>(max, spectrumMax);
 		}
@@ -209,7 +210,7 @@ void Spectrogram2DWidget::RenderCallback::Render(uint32 index, bool isHighlighte
 		mSlowedMaxRange = LinearInterpolate(mSlowedMaxRange, max, mParent->GetTimeDelta() * 0.5);
 		
 		// 2) large jump hysteresis if the actual max value is much larger or much smaller than the current max value, we skip the smoothing and reset the value directly
-		if (max != 0.0)
+		if (max > 0.0)
 		{
 			const double maxFactor = 4.0;
 			const double factor = Math::AbsD(mCurMaxRange / max);
@@ -231,9 +232,17 @@ void Spectrogram2DWidget::RenderCallback::Render(uint32 index, bool isHighlighte
 	}
 
 
-	// the range used for scaling
+	// the range used for scaling. mCurMaxRange keeps tracking above even while the fixed
+	// ceiling is in use, so toggling auto scale back on picks up the live peak instead of
+	// snapping from a stale one.
 	double rangeMin = 0.0;
 	double rangeMax = mCurMaxRange;
+	if (mParentWidget->mPlugin->GetAutoScale() == false)
+	{
+		const double fixedMax = mParentWidget->mPlugin->GetMaxAmplitude();
+		if (fixedMax > 0.0)
+			rangeMax = fixedMax;
+	}
 
 
 
@@ -258,7 +267,7 @@ void Spectrogram2DWidget::RenderCallback::Render(uint32 index, bool isHighlighte
 	// render spectrum
 	if (mParentWidget->GetMultiView() == true)
 	{
-		OpenGLWidget2DHelpers::RenderSpectrumChart( this, spectrumElement->mSpectrum, spectrumElement->mColor, minFrequency, maxFrequency, rangeMin, rangeMax, areaStartX, areaEndX, areaStartY, areaEndY, mParentWidget->GetHorizontalView(), drawFromRight);
+		OpenGLWidget2DHelpers::RenderSpectrumChart( this, spectrumElement->mSpectrum, spectrumElement->mColor, minBinIndex, numBins-1, rangeMin, rangeMax, areaStartX, areaEndX, areaStartY, areaEndY, mParentWidget->GetHorizontalView(), drawFromRight);
 	}
 	else
 	{
@@ -266,7 +275,8 @@ void Spectrogram2DWidget::RenderCallback::Render(uint32 index, bool isHighlighte
 		for (uint32 i=0; i<numSpectrums; ++i)
 		{
 			const SpectrumElement& currentElement = mParentWidget->mSpectrums[i];
-			OpenGLWidget2DHelpers::RenderSpectrum(this, currentElement.mSpectrum, currentElement.mColor, minFrequency, maxFrequency, rangeMin, rangeMax, areaStartX, areaEndX, areaStartY, areaEndY);
+			if (currentElement.mSpectrum == NULL) continue;
+			OpenGLWidget2DHelpers::RenderSpectrum(this, currentElement.mSpectrum, currentElement.mColor, minBinIndex, numBins-1, rangeMin, rangeMax, areaStartX, areaEndX, areaStartY, areaEndY);
 		}
 	}
 

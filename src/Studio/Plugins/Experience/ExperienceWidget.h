@@ -67,6 +67,11 @@ class ExperienceWidget : public QWidget, public Core::EventHandler
 		void OnExitStateReached(uint32 exitStatus) override;
 
 		void OnStopSession() override;
+
+		// pausing holds every sound at its current position and puts a paused overlay over
+		// the experience, resuming picks the sounds up exactly where they left off
+		void OnPauseSession() override;
+		void OnContinueSession() override;
 		
 		void OnPlayAudio(const char* url, int32 numLoops, double beginAt, double volume, bool allowStream) override;
 		void OnStopAudio(const char* url) override;
@@ -153,6 +158,15 @@ class ExperienceWidget : public QWidget, public Core::EventHandler
 
 		QNetworkAccessManager*		mNetworkAccessManager;
 		Core::Array<MediaContent*>	mMediaContents;
+
+		// true between OnPauseSession() and OnContinueSession(), drives the paused overlay
+		bool						mIsSessionPaused = false;
+
+		// Urls of the media a session pause actually stopped, so resuming restarts only
+		// those and not assets that had already finished. Urls rather than pointers,
+		// because media can be destroyed while the session is paused.
+		Core::Array<Core::String>	mMediaPausedBySession;
+		bool						mVideoPausedBySession = false;
 
 		QTimer*						mRefreshTimer;
 

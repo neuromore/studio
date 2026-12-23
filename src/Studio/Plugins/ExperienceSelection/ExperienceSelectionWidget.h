@@ -142,6 +142,8 @@ class ExperienceSelectionWidget : public QScrollArea
 		BackendFileSystem* GetFileSystem() const;
 
 	private:
+		bool IsFolderVisible(const FileSystemItem& item) const;
+
 		void CreateWidgetsForFolders(bool downloadAssets);
 		void CreateWidgetsForFiles(bool downloadAssets);
 

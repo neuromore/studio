@@ -37,6 +37,150 @@
 
 using namespace Core;
 
+namespace
+{
+	struct UuidRemap
+	{
+		String	mOldUuid;
+		String	mNewUuid;
+	};
+
+	static bool ContainsOldUuid(const Array<UuidRemap>& remaps, const char* uuid)
+	{
+		const uint32 numRemaps = remaps.Size();
+		for (uint32 i = 0; i < numRemaps; ++i)
+		{
+			if (remaps[i].mOldUuid.IsEqualNoCase(uuid) == true)
+				return true;
+		}
+
+		return false;
+	}
+
+	static bool ContainsNewUuid(const Array<UuidRemap>& remaps, const char* uuid)
+	{
+		const uint32 numRemaps = remaps.Size();
+		for (uint32 i = 0; i < numRemaps; ++i)
+		{
+			if (remaps[i].mNewUuid.IsEqualNoCase(uuid) == true)
+				return true;
+		}
+
+		return false;
+	}
+
+	static const char* FindRemappedUuid(const Array<UuidRemap>& remaps, const char* oldUuid)
+	{
+		const uint32 numRemaps = remaps.Size();
+		for (uint32 i = 0; i < numRemaps; ++i)
+		{
+			if (remaps[i].mOldUuid.IsEqualNoCase(oldUuid) == true)
+				return remaps[i].mNewUuid.AsChar();
+		}
+
+		return NULL;
+	}
+
+	// Ensure pasted nodes never collide with existing UUIDs, then rewrite connection endpoints accordingly.
+	static void RemapNodeUuidsForPaste(const Json::Item& item, Graph* graph)
+	{
+		if (graph == NULL)
+			return;
+
+		Json::Item mutableItem = const_cast<Json::Item&>(item);
+		Json::Item nodesItem = mutableItem.Find("nodes");
+		if (nodesItem.IsArray() == false)
+			return;
+
+		Array<UuidRemap> remaps;
+		const uint32 numNodes = nodesItem.Size();
+		for (uint32 i = 0; i < numNodes; ++i)
+		{
+			Json::Item nodeItem = nodesItem[i];
+			Json::Item uuidItem = nodeItem.Find("uuid");
+
+			String oldUuid;
+			if (uuidItem.IsString() == true)
+				oldUuid = uuidItem.GetString();
+
+			bool needsRemap = oldUuid.IsEmpty();
+			if (needsRemap == false && graph->FindNodeByUuid(oldUuid.AsChar()) != NULL)
+				needsRemap = true;
+			if (needsRemap == false && ContainsOldUuid(remaps, oldUuid.AsChar()) == true)
+				needsRemap = true;
+
+			if (needsRemap == false)
+				continue;
+
+			String newUuid;
+			do
+			{
+				newUuid = GenerateRandomUuid();
+			}
+			while (newUuid.IsEmpty() == true ||
+				   graph->FindNodeByUuid(newUuid.AsChar()) != NULL ||
+				   ContainsNewUuid(remaps, newUuid.AsChar()) == true);
+
+			if (uuidItem.IsString() == true)
+				uuidItem.SetString(newUuid.AsChar());
+			else
+				nodeItem.AddString("uuid", newUuid.AsChar());
+
+			UuidRemap remap;
+			remap.mOldUuid = oldUuid;
+			remap.mNewUuid = newUuid;
+			remaps.Add(remap);
+
+			LogDetailedInfo("GraphImporter::LoadNodesAndConnections(): Remapped pasted node UUID '%s' -> '%s'.", oldUuid.IsEmpty() ? "<empty>" : oldUuid.AsChar(), newUuid.AsChar());
+		}
+
+		if (remaps.Size() == 0)
+			return;
+
+		const char* connectionsKey = (graph->GetType() == StateMachine::TYPE_ID) ? "transitions" : "connections";
+		Json::Item connectionsItem = mutableItem.Find(connectionsKey);
+		if (connectionsItem.IsArray() == false)
+			return;
+
+		const uint32 numConnections = connectionsItem.Size();
+		for (uint32 i = 0; i < numConnections; ++i)
+		{
+			Json::Item connectionItem = connectionsItem[i];
+			Json::Item sourceNodeItem = connectionItem.Find("sourceNode");
+			Json::Item targetNodeItem = connectionItem.Find("targetNode");
+
+			if (sourceNodeItem.IsString() == true)
+			{
+				const char* remappedUuid = FindRemappedUuid(remaps, sourceNodeItem.GetString());
+				if (remappedUuid != NULL)
+					sourceNodeItem.SetString(remappedUuid);
+			}
+
+			if (targetNodeItem.IsString() == true)
+			{
+				const char* remappedUuid = FindRemappedUuid(remaps, targetNodeItem.GetString());
+				if (remappedUuid != NULL)
+					targetNodeItem.SetString(remappedUuid);
+			}
+		}
+	}
+}
+
+
+bool GraphImporter::LoadNodesAndConnections(const Json& json, const Json::Item& item, Graph* graph)
+{
+	LogDetailedInfo("GraphImporter::LoadNodesAndConnections(): Importing clipboard payload into graph '%s'.", graph != NULL ? graph->GetName() : "<null>");
+	RemapNodeUuidsForPaste(item, graph);
+
+	if (LoadNodes(json, item, graph) == false)
+		return false;
+
+	if (graph->GetType() == StateMachine::TYPE_ID)
+		return LoadTransitions(json, item, graph);
+	else
+		return LoadConnections(json, item, graph);
+}
+
 
 bool GraphImporter::LoadFromJSON(const Json& json, const Json::Item& rootItem, Graph* rootNode)
 {
@@ -72,7 +216,7 @@ bool GraphImporter::LoadFromString(const char* jsonString, Graph* rootNode)
 	Json json;
 	if (json.Parse(jsonString) == false)
 	{
-		LogWarning("GraphImporter::LoadFromString(): JSON parser failed.");
+		LogWarning("GraphImporter::LoadFromString(): JSON parser failed. Check for syntax errors in the graph file.");
 		return false;
 	}
 
@@ -102,7 +246,7 @@ bool GraphImporter::LoadFromFile(const char* filename, Graph* rootNode)
 {
 	// create the file on disk
 	FILE* file;
-	file = fopen(filename, "rb\0");
+	file = fopen(filename, "rb");
 	if (file == NULL)
 	{
 		LogError( "GraphImporter::LoadFromFile(): Cannot open file '%s'.", filename );
@@ -111,6 +255,20 @@ bool GraphImporter::LoadFromFile(const char* filename, Graph* rootNode)
 
 	fseek(file, 0, SEEK_END);
 	long fileSize = ftell(file);
+	if (fileSize < 0)
+	{
+		LogError( "GraphImporter::LoadFromFile(): Cannot determine file size for '%s'.", filename );
+		fclose(file);
+		return false;
+	}
+	// Sanity check: limit file size to 100MB to prevent memory issues
+	const long maxFileSize = 100L * 1024L * 1024L;
+	if (fileSize > maxFileSize)
+	{
+		LogError( "GraphImporter::LoadFromFile(): File '%s' too large (%ld bytes).", filename, fileSize );
+		fclose(file);
+		return false;
+	}
 	fseek(file, 0, SEEK_SET);
 
 	// load the whole file into a string
@@ -120,6 +278,7 @@ bool GraphImporter::LoadFromFile(const char* filename, Graph* rootNode)
 	{
 		LogError( "GraphImporter::LoadFromFile(): Cannot read file '%s'.", filename );
 		delete[] stringData;
+		fclose(file);
 		return false;
 	}
 	stringData[fileSize] = '\0';
@@ -186,7 +345,7 @@ bool GraphImporter::LoadNode(const Json& json, const Json::Item& nodeItem, Graph
 	}
 
 	// type-cast object to node
-	Node* node = static_cast<Node*>(object);
+	Node* node = dynamic_cast<Node*>(object);
 	if (node == NULL)
 	{
 		LogError( "GraphImporter::LoadNode(): Cannot type-cast created object (type='%s') to a node. Skipping...", typeItem.GetString() );

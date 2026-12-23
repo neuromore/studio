@@ -408,7 +408,8 @@ void String::FromBool(bool value)
 void String::FromInt(int32 value)
 {
 	Alloc(32);
-	sprintf(mData, "%d", value);
+	snprintf(mData, 32, "%d", value);
+	mData[31] = '\0';
 	Alloc( (uint32)strlen(mData) );
 }
 
@@ -427,10 +428,11 @@ void String::FromFloat(float value)
 
 	// convert float to string with fixed number of chars
 	if (useExponent == true)
-		sprintf(mData, "%.4e", value);
+		snprintf(mData, 32, "%.4e", value);
 	else
-		sprintf(mData, "%.4f", value);
-	
+		snprintf(mData, 32, "%.4f", value);
+	mData[31] = '\0';
+
 	Alloc( (uint32)strlen(mData) );
 
 	// trim all ending zeros
@@ -458,12 +460,13 @@ void String::FromDouble(double value)
 		useExponent = true;
 
 
-	// convert float to string with fixed number of chars
+	// convert double to string with fixed number of chars
 	if (useExponent == true)
-		sprintf(mData, "%0.8e", value);
+		snprintf(mData, 32, "%0.8e", value);
 	else
-		sprintf(mData, "%.8f", value);
-	
+		snprintf(mData, 32, "%.8f", value);
+	mData[31] = '\0';
+
 	Alloc( (uint32)strlen(mData) );
 
 

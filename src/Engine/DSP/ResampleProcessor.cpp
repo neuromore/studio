@@ -37,8 +37,12 @@ ResampleProcessor::ResampleProcessor() : ChannelProcessor()
 	Init();
 	mResampleFunction = NULL;
 	mSettings.mResampleMode = EResampleMode::REALTIME;
+	mSettings.mResampleType = EResampleType::NO_RESAMPLING;
+	mSettings.mResampleAlgo = EResampleAlgo::FORWARD;
 	mSettings.mTargetSampleRate = 0;
 	mSettings.mStartTime = 0;
+	mFactor = 1.0;
+	mIntFactor = 1;
 }
 
 
@@ -164,10 +168,11 @@ void ResampleProcessor::ReInit()
 		mIntFactor = (uint32)(1.0 / mFactor);
 
 	// kernel size (TODO can be increased here)
+	// Ensure kernel size is at least 1 to avoid degenerate sampling
 	if (mIntFactor >= 1)
 		mKernelSize = mIntFactor;
-	else 
-		mKernelSize = 0;
+	else
+		mKernelSize = 1;
 
 	// setup sampling epoch
 	mSamplingKernel.SetChannel(input);
@@ -219,22 +224,17 @@ void ResampleProcessor::ReInit()
 
 void ResampleProcessor::Update()
 {
-	// this is deprecated!
-	//if (mIsInitialized == false)
-	//{
-	//	// output_last algo must always run, even if there are no inputs
-	//	if (mSettings.mResampleAlgo == OUTPUT_LAST && mResampleFunction != NULL)
-	//		(this->*mResampleFunction)();
-	//	return;
-	//}
-
 	// update input readers
 	ChannelProcessor::Update();
 
 	// call resample method (if set and inputs are connected)
 	if (GetInput() != NULL)
+	{
 		if (mResampleFunction != NULL)
 		   (this->*mResampleFunction)();		// call of function via pointer to nonstatic member
+		else
+			LogError("ResampleProcessor::Update(): mResampleFunction is NULL");
+	}
 }
 
 
@@ -406,7 +406,9 @@ ResampleProcessor::ResampleFunction ResampleProcessor::GetResampleFunction(EResa
 		case NEAREST_NEIGHBOR:		selectedFunction = &ResampleProcessor::DoNearestNeighbor;	break;
 		case LINEAR_INTERPOLATE:	selectedFunction = &ResampleProcessor::DoLinearInterpolate;	break;
 		case BOXCAR:				selectedFunction = &ResampleProcessor::DoBoxcar;			break;
-        default:                                                                                break;
+		default:
+			LogError("ResampleProcessor::GetResampleFunction(): Invalid algorithm: %d", (int)algo);
+			break;
 	}
 
 	return selectedFunction;
@@ -504,7 +506,61 @@ void ResampleProcessor::DoNearestNeighbor()
 // linear interpolate between samples to get inter-sample values
 void ResampleProcessor::DoLinearInterpolate()
 {
+	// new samples we can output
+	const uint32 numNewSamples = mOutputClock.GetNumNewTicks();
 
+	Channel<double>* input = GetInput()->AsType<double>();
+	Channel<double>* output = GetOutput()->AsType<double>();
+
+	const double inputSampleRate = input->GetSampleRate();
+	if (inputSampleRate <= 0)
+		return;
+
+	// output the samples
+	for (uint32 i = 0; i < numNewSamples; i++)
+	{
+		const uint64 tick = mOutputClock.GetTick(0);
+		double value = 0;
+
+		// get the target time for this output sample
+		const Time targetTime = mOutputClock.GetTickTime(tick);
+
+		// find the sample index at or before the target time (floor)
+		const uint64 sampleIndex = input->FindIndexByTime(targetTime, false);
+
+		if (sampleIndex != CORE_INVALIDINDEX64 && input->IsValidSample(sampleIndex))
+		{
+			// get the time of this sample and the next
+			const Time sampleTime = input->GetSampleTime(sampleIndex);
+			const double samplePeriod = 1.0 / inputSampleRate;
+
+			// calculate fractional position between samples
+			const double timeDiff = (targetTime - sampleTime).InSeconds();
+			const double fraction = timeDiff / samplePeriod;
+
+			// get the two samples for interpolation
+			const double sample0 = input->GetSample(sampleIndex);
+
+			// check if next sample is valid for interpolation
+			if (input->IsValidSample(sampleIndex + 1) && fraction > 0.0)
+			{
+				const double sample1 = input->GetSample(sampleIndex + 1);
+				// linear interpolation
+				value = sample0 * (1.0 - fraction) + sample1 * fraction;
+			}
+			else
+			{
+				// fallback to nearest neighbor if next sample not available
+				value = sample0;
+			}
+		}
+
+		output->AddSample(value);
+		mOutputClock.PopOldestTick();
+	}
+
+	// flush input reader (not used here)
+	GetInputReader()->Flush();
 }
 
 
@@ -537,7 +593,8 @@ void ResampleProcessor::DoBoxcar()
 		mSamplingKernel.SetPosition(sampleIndex);
 
 		// calculate epoch sum and output result
-		const double sampleValue=  mSamplingKernel.Sum() / mSamplingKernel.GetLength();
+		const uint32 kernelLength = mSamplingKernel.GetLength();
+		const double sampleValue = (kernelLength > 0) ? mSamplingKernel.Sum() / kernelLength : 0.0;
 		output->AddSample(sampleValue);
 	}
 	

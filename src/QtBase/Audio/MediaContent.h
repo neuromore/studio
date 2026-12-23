@@ -49,6 +49,10 @@ class QTBASE_API MediaContent : public QAbstractVideoSurface
       void SetPosition(uint64 pos)           { mMediaPlayer.setPosition(pos); }
       void SetVolume(float normalizedVolume) { mMediaPlayer.setVolume(normalizedVolume*100.0); }
 
+      // whether this item is actually playing right now, so a session resume can restart
+      // only what a session pause stopped instead of every asset the experience has loaded
+      bool IsPlaying() const                    { return mMediaPlayer.state() == QMediaPlayer::PlayingState; }
+
       uint64 GetPosition() const                { return mMediaPlayer.position(); }
       uint64 GetDuration() const                { return mMediaPlayer.duration(); }
       bool IsAudioAvailable() const             { return mMediaPlayer.isAudioAvailable(); }

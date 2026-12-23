@@ -55,6 +55,7 @@ class ENGINE_API MitsarDevice : public BciDevice
 		void CreateImpedanceBuffers();
 
 		double GetImpedance(uint32 neuroSensorIndex) override;
+		bool HasImpedanceMeasurement() const override { return true; }
 
 		// process mitsar EEG messages
 		virtual void ProcessMessage(OscMessageParser* message) override;

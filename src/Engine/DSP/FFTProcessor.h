@@ -43,15 +43,25 @@ class ENGINE_API FFTProcessor : public ChannelProcessor
 			public:
 				enum { TYPE_ID = 0x0016 };
 
-				FFTSettings()									{ mFFTOrder = 8; mUseZeroPadding = false; mEpochMode = ON; mEpochShift = 1; }
+				FFTSettings()									{ SetFFTOrder(9); mUseZeroPadding = false; mEpochMode = ON; mEpochShift = 1; mRemoveDC = true; }
 				virtual ~FFTSettings()							{}
-			
+
 				uint32 GetType() const override					{ return FFTProcessor::TYPE_ID; }
+
+				// mFFTOrder and mNumFFTSamples must never disagree: every buffer downstream is
+				// sized from mNumFFTSamples, so the two are always assigned together. The cap
+				// only keeps the shift well defined for absurd orders (the UI offers 5 to 13).
+				void SetFFTOrder(uint32 order)
+				{
+					mFFTOrder		= order;
+					mNumFFTSamples	= 1u << (order < 31u ? order : 31u);
+				}
 
 				uint32			mFFTOrder;
 				uint32			mNumFFTSamples;
 				WindowFunction	mWindowFunction;
 				bool			mUseZeroPadding;		// if false, incomplete epochs are zeroed out completely; otherwise it will be padded
+				bool			mRemoveDC;				// subtract epoch mean before windowing to eliminate DC leakage into adjacent bins
 
 				enum EEpochMode { ON, OFF, CUSTOM };
 				EEpochMode		mEpochMode;
@@ -73,9 +83,10 @@ class ENGINE_API FFTProcessor : public ChannelProcessor
 		void Setup(const ChannelProcessor::Settings& settings) override			{ mSettings = static_cast<const FFTSettings&>(settings); }
 		const Settings& GetSettings() const	override							{ return mSettings; }
 		
-		void SetFFTOrder(uint32 order)											{ mSettings.mFFTOrder = order; }
+		void SetFFTOrder(uint32 order)											{ mSettings.SetFFTOrder(order); }
 		void SetEpochShift(uint32 shift)										{ mSettings.mEpochShift = shift; }
 		void SetUseZeroPadding(bool enable)										{ mSettings.mUseZeroPadding = enable; }
+		void SetRemoveDC(bool enable)											{ mSettings.mRemoveDC = enable; }
 
 		const WindowFunction& GetWindowFunction()								{ return mSettings.mWindowFunction; }
 	
@@ -87,10 +98,13 @@ class ENGINE_API FFTProcessor : public ChannelProcessor
 
 	private:
 		// processor settins
-		FFTSettings			mSettings;	
+		FFTSettings			mSettings;
 
 		// FFT
 		FFT					mFFT;
+
+		// window function coherent gain (computed in ReInit)
+		double				mWindowGain;
 };
 
 

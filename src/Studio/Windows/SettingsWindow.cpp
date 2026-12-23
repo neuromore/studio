@@ -52,8 +52,14 @@ void SettingsWindow::Init()
 	setWindowTitle("Settings");
 	setSizeGripEnabled(false);
 
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	// Smaller icon size on Windows to compensate for Qt DPI scaling
+	const int32 iconSize	= 42;
+	const int32 spacing		= 4;
+#else
 	const int32 iconSize	= 64;
 	const int32 spacing		= 6;
+#endif
 
 	// the icons on the left which list the categories
 	mCategoriesWidget = new QListWidget();

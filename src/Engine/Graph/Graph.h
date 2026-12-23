@@ -51,6 +51,11 @@ class ENGINE_API Graph : public GraphObject
 
 		virtual void Reset() override;
 
+		// True while the session that owns this graph is paused. Nodes use it to hold any
+		// state that must not keep adapting during a pause, such as a learned threshold.
+		// The graph keeps being updated so views and feedback windows stay live.
+		virtual bool IsPaused() const									{ return false; }
+
 		virtual void CollectObjects() override;
 
 		// permissions

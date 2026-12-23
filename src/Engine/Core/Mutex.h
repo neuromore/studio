@@ -32,6 +32,9 @@
 namespace Core
 {
 
+// NOTE: This mutex is NON-RECURSIVE. Calling Lock() from a thread that already
+// holds the lock will cause undefined behavior (typically deadlock). If you need
+// recursive locking, consider using a different synchronization primitive. (M-47)
 class ENGINE_API Mutex
 {
 	public:
@@ -40,6 +43,7 @@ class ENGINE_API Mutex
 
 		// locks the mutex, blocks if the mutex is not available
 		// if another thread has already locked the mutex, a call to lock will block execution until the lock is acquired
+		// WARNING: Calling Lock() from a thread that already owns this mutex causes undefined behavior
 		void Lock();
 
 		// unlocks the mutex

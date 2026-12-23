@@ -60,10 +60,16 @@ void OutputNode::Init()
 
 	// output name
 	AttributeSettings* outputName = RegisterAttribute("Output Name", "outputName", "Select name of output/upload.", ATTRIBUTE_INTERFACETYPE_COMBOBOX);
-	outputName->ResizeComboValues(2);
+	outputName->ResizeComboValues(3);
 	outputName->SetComboValue(0, "Use Node Name");
 	outputName->SetComboValue(1, "Use Channel Name");
+	outputName->SetComboValue(2, "Use Custom Name");
 	outputName->SetDefaultValue(AttributeInt32::Create(0));
+
+	// custom name (visible when "Use Custom Name" is selected)
+	AttributeSettings* customName = RegisterAttribute("Custom Name", "customName", "The custom name for the output channel upload.", ATTRIBUTE_INTERFACETYPE_STRING);
+	customName->SetDefaultValue(AttributeString::Create(""));
+	customName->SetVisible(false);
 }
 
 
@@ -84,8 +90,10 @@ void OutputNode::Start(const Time& elapsed)
 	const Time startTime = mInputReader.FindMinLastSampleTime();
 	mInputReader.Start(startTime);
 
-	// whether to use node or channel name for output
-	const bool usechannelname = this->GetInt32Attribute(ATTRIB_OUTPUTNAME) == 1;
+	// whether to use node, channel, or custom name for output
+	const int32 outputNameMode = this->GetInt32Attribute(ATTRIB_OUTPUTNAME);
+	const bool usechannelname = outputNameMode == 1;
+	const bool usecustomname = outputNameMode == 2;
 
 	int readerIndex = 0;
 	const uint32 numChannels = mChannels.Size();
@@ -113,7 +121,8 @@ void OutputNode::Start(const Time& elapsed)
 			// set start times
 			mResamplers[i].SetStartTime(startTime);
 			mChannels[i]->SetStartTime(startTime);
-			mChannels[i]->SetName(usechannelname ? inputChannel->GetName() : this->GetName());
+			const char* channelName = usecustomname ? GetStringAttribute(ATTRIB_CUSTOMNAME) : (usechannelname ? inputChannel->GetName() : this->GetName());
+			mChannels[i]->SetName(channelName && channelName[0] ? channelName : this->GetName());
 
 			// finally reinit resampler
 			mResamplers[i].ReInit();
@@ -182,6 +191,10 @@ void OutputNode::UpdateResamplers(const Time& elapsed, const Time& delta)
 
 void OutputNode::OnAttributesChanged()
 {
+	// show/hide custom name attribute based on output name mode
+	const bool useCustomName = GetInt32Attribute(ATTRIB_OUTPUTNAME) == 2;
+	GetAttributeSettings(ATTRIB_CUSTOMNAME)->SetVisible(useCustomName);
+
 	// check if resolution was changed and force node reinit
 	SignalResolution resolution = GetSignalResolution();
 
@@ -239,7 +252,7 @@ uint32 OutputNode::GetNumCurrentValues() const
 // get current value of specified input channel
 double OutputNode::GetCurrentValue(uint32 channelIndex) const
 {
-	CORE_ASSERT(channelIndex <= mInputReader.GetNumChannels());
+	CORE_ASSERT(channelIndex < mInputReader.GetNumChannels());
 
 	if (mIsInitialized == false)
 		return 0.0;
@@ -257,7 +270,7 @@ double OutputNode::GetCurrentValue(uint32 channelIndex) const
 // check if feedback node has a current value
 bool OutputNode::IsEmpty(uint32 channelIndex) const
 {
-	CORE_ASSERT(channelIndex <= mInputReader.GetNumChannels());
+	CORE_ASSERT(channelIndex < mInputReader.GetNumChannels());
 
 	if (channelIndex >= mInputReader.GetNumChannels())
 		return true;
@@ -297,7 +310,7 @@ const char* OutputNode::GetResolutionString(SignalResolution resolution)
 		case OutputNode::RESOLUTION_HIGH:	return "High";
 		case OutputNode::RESOLUTION_MID:	return "Mid";
 		case OutputNode::RESOLUTION_LOW:	return "Low";
-        default:                            return "Unkonwn";
+        default:                            return "Unknown";
 	}
 }
 

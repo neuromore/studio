@@ -83,7 +83,11 @@ class ENGINE_API FilterGenerator
 		// helper functions
 
 		// bilinear transform
-		inline Core::Complex BLT (Core::Complex s) const			{ return (2.0 + s) / ( 2.0 - s); }
+		inline Core::Complex BLT(Core::Complex s) const {
+			Core::Complex denom = 2.0 - s;
+			if (denom.Norm() < 1e-30) return Core::Complex(1e15, 0.0);
+			return (2.0 + s) / denom;
+		}
 		
 		// expand complex poles or zeroes to polynomial coefficients
 		void ExpandPoly (Core::Array<Core::Complex>& pz, Core::Array<Core::Complex>& coeffs) ;

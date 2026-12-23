@@ -330,11 +330,17 @@ Time& Time::operator-=(const Time& time)
 // multiply assignment
 Time& Time::operator*=(uint32 factor)
 {
-	// naive way, just to be safe
-	while (factor > 1)
+	if (factor == 0)
 	{
-		factor--;
-		*this += *this;
+		mSeconds = 0;
+		mNanoSeconds = 0;
+		return *this;
+	}
+
+	Time original = *this;
+	for (uint32 i = 1; i < factor; i++)
+	{
+		*this += original;
 	}
 
 	return *this;

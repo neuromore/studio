@@ -246,7 +246,8 @@ void FileWriterNode::ReInit(const Time& elapsed, const Time& delta)
 								if (!success) {
 									SetError(ERROR_FILE_NOT_WRITEABLE, "Cannot configure the file.");
 									if (edfclose_file(handle) != 0) {
-										SetError(ERROR_FILE_NOT_WRITEABLE, "Cannot close the file.");
+										// Note: Close failure after config failure; primary error already set
+									LogWarning("FileWriterNode: Also failed to close file after config error");
 									}
 								}
 								else {

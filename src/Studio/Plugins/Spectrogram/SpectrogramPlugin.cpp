@@ -330,7 +330,7 @@ void SpectrogramPlugin::AddSettings(DataVisualizationSettingsWidget* settingsWid
 	// add max value slider
 	if (mMaxValueSlider != NULL)
 	{
-		mMaxValueSlider->setMaximum(minValueSliderValue);
+		mMaxValueSlider->setMinimum(minValueSliderValue);
 		mMaxValueSlider->setMaximum(maxValueSliderValue);
 		mMaxValueLabel = new QLabel();
 		QHBoxLayout* hLayout = new QHBoxLayout();
@@ -421,11 +421,7 @@ void SpectrogramPlugin::OnMinValueSliderChanged(int value)
 
 	// TODO switch calculation depending on log/lin scale
 	const double expVal = pow(10, (double)value / 10.0);
-#ifdef NEUROMORE_PLATFORM_WINDOWS
-	mTmpQString = QString().sprintf("10^%.1f", (double)value / 10.0) + QChar('\u00B5') + QChar('V');
-#else
-    mTmpQString = QString().sprintf(u8"10^%.1f \u00B5V", (double)value / 10.0);
-#endif
+	mTmpQString = QString::asprintf("10^%.1f", (double)value / 10.0) + QChar(0x00B5) + QChar('V');
 	mMinValueLabel->setText(mTmpQString);
 	mMinValue = expVal;
 	mValueAxis->setRange(mMinValue, mMaxValue);
@@ -444,12 +440,7 @@ void SpectrogramPlugin::OnMaxValueSliderChanged(int value)
 	// TODO switch calculation depending on log/lin scale
 	const double expVal = pow(10, (double)value / 10.0);
 
-#ifdef NEUROMORE_PLATFORM_WINDOWS
-	mTmpQString = QString().sprintf("10^%.1f", (double)value / 10.0) + QChar('\u00B5') + QChar('V');
-#else
-    mTmpQString = QString().sprintf(u8"10^%.1f \u00B5V", (double)value / 10.0);
-#endif
-
+	mTmpQString = QString::asprintf("10^%.1f", (double)value / 10.0) + QChar(0x00B5) + QChar('V');
 	mMaxValueLabel->setText(mTmpQString);
 	mMaxValue = expVal;
 	mValueAxis->setRange(mMinValue, mMaxValue);

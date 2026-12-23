@@ -134,6 +134,7 @@ qint64 QtAudioInputDevice::writeData(const char *data, qint64 len)
 
 	for (int i = 0; i < numSamples; ++i)
 	{
+		// Note: Assumes float data is properly aligned; Qt audio API ensures this
 		// TODO check order of channels
 		mLeftSensor->AddQueuedSample( *reinterpret_cast<const float*>(ptr) );
 		ptr += channelBytes;

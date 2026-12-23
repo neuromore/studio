@@ -7,41 +7,29 @@
 
 inline bool Math::IsNaN(float x)
 {
-#if (defined NEUROMORE_PLATFORM_ANDROID || defined NEUROMORE_PLATFORM_LINUX)
-	return x == NAN;
-#else
-	return isnan<float>(x);
-#endif
+	// NaN is never equal to itself - this is the standard check
+	return x != x;
 }
 
 
 inline bool Math::IsNaND(double x)
 {
-#if (defined NEUROMORE_PLATFORM_ANDROID || defined NEUROMORE_PLATFORM_LINUX)
-	return x == NAN;
-#else
-	return isnan<double>(x);
-#endif
+	// NaN is never equal to itself - this is the standard check
+	return x != x;
 }
 
 			
 inline bool Math::IsInf(float x)
 {
-#if (defined NEUROMORE_PLATFORM_ANDROID || defined NEUROMORE_PLATFORM_LINUX)
-	return x == INFINITY;
-#else
-	return isinf<float>(x);
-#endif
+	// Check for both positive and negative infinity
+	return x == INFINITY || x == -INFINITY;
 }
 
 
 inline bool Math::IsInfD(double x)
 {
-#if (defined NEUROMORE_PLATFORM_ANDROID || defined NEUROMORE_PLATFORM_LINUX)
-	return x == INFINITY;
-#else
-	return isinf<double>(x);
-#endif
+	// Check for both positive and negative infinity
+	return x == INFINITY || x == -INFINITY;
 }
 			
 inline bool Math::IsValidNumber(float x)

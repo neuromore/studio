@@ -135,7 +135,7 @@ bool EngineManager::Init()
 	mAutoDetectionEnabled	= Branding::DefaultAutoDetectionEnabled;
 
 	// drift correction settings
-	mDriftCorrectionSettings.mIsEnabled = true;
+	mDriftCorrectionSettings.mIsEnabled = false;
 	mDriftCorrectionSettings.mMaxDriftUntilSync	= 2;
 	mDriftCorrectionSettings.mMaxForwardDrift	= 0.2;
 	mDriftCorrectionSettings.mMaxBackwardDrift	= 1.0;

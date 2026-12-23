@@ -31,8 +31,8 @@ RCFLAGS    = -L0x0409 -NOLOGO
 # Debug vs. Release
 ifeq ($(MODE),release)
 DEFINES   := $(DEFINES) -DNDEBUG
-CXXFLAGS  := $(CXXFLAGS) -flto=thin -O3 -g -ffunction-sections -fdata-sections -Xclang -MT
-CFLAGS    := $(CFLAGS) -flto=thin -O3 -g -ffunction-sections -fdata-sections -Xclang -MT
+CXXFLAGS  := $(CXXFLAGS) -flto=thin -O3 -g -ffunction-sections -fdata-sections
+CFLAGS    := $(CFLAGS) -flto=thin -O3 -g -ffunction-sections -fdata-sections
 LINKFLAGS := $(LINKFLAGS) -flto=thin -O3 -g -o optimized.bc -RELEASE \
              -Xlinker /OPT:ref \
              -Xlinker /OPT:icf \
@@ -41,8 +41,17 @@ LINKFLAGS := $(LINKFLAGS) -flto=thin -O3 -g -o optimized.bc -RELEASE \
 LINKLIBS  := $(LINKLIBS) -llibcmt.lib
 else
 DEFINES   := $(DEFINES) -D_DEBUG
-CXXFLAGS  := $(CXXFLAGS) -Og -g3 -Xclang -MTd
-CFLAGS    := $(CFLAGS) -Og -g3 -Xclang -MTd
+CXXFLAGS  := $(CXXFLAGS) -Og -g3
+CFLAGS    := $(CFLAGS) -Og -g3
 LINKFLAGS := $(LINKFLAGS) -g3
-LINKLIBS  := $(LINKLIBS) -llibcmtd.lib -lDbgHelp.lib 
+LINKLIBS  := $(LINKLIBS) -llibcmtd.lib -lDbgHelp.lib
+endif
+
+# AddressSanitizer build, opt in with ASAN=1. Diagnostics only, never for a shipped
+# binary. Thin LTO is dropped so the sanitizer sees each translation unit as written,
+# and frame pointers are kept so the reported stacks are usable.
+ifeq ($(ASAN),1)
+CXXFLAGS  := $(filter-out -flto=thin,$(CXXFLAGS)) -fsanitize=address -fno-omit-frame-pointer
+CFLAGS    := $(filter-out -flto=thin,$(CFLAGS)) -fsanitize=address -fno-omit-frame-pointer
+LINKFLAGS := $(filter-out -flto=thin,$(LINKFLAGS)) -fsanitize=address
 endif

@@ -31,6 +31,10 @@ class QTBASE_API FileSystemItem
 		bool IsFolder() const									{ return mType.IsEqualNoCase("folder"); }
 		bool IsExperience() const								{ return mType.IsEqualNoCase("experience"); }
 
+		// archived state, the backend only sends the flag for archived items so absence means live
+		void SetIsArchived(bool isArchived)						{ mIsArchived = isArchived; }
+		bool IsArchived() const									{ return mIsArchived; }
+
 		// type
 		void SetType(const char* type)							{ mType = type; }
 		const char* GetType() const								{ return mType.AsChar(); }
@@ -100,6 +104,7 @@ class QTBASE_API FileSystemItem
 		Core::String						mParentId;
 		Core::Color							mColor;
 		Creud								mCreud;
+		bool								mIsArchived;
 
 		// meta info
 		uint32								mPage;

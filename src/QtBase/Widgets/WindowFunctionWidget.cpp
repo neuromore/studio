@@ -9,6 +9,7 @@
 
 // include required headers
 #include "WindowFunctionWidget.h"
+#include "../QtBaseManager.h"
 #include <Core/LogManager.h>
 #include <DSP/Spectrum.h>
 #include <QPushButton>
@@ -243,7 +244,7 @@ void WindowFunctionWidget::paintEvent(QPaintEvent* event)
 	// y axis
 	////////////////////////////////////////////////////////////////////
 	QFont font;
-	int32 fontPixelSize = 8;
+	int32 fontPixelSize = QtBaseManager::ScaledPixelSize(8);
 	font.setPixelSize(fontPixelSize);
 	painter.setFont( font );
 
@@ -287,7 +288,7 @@ void WindowFunctionWidget::paintEvent(QPaintEvent* event)
 		painter.drawText( renderEndX-(fontPixelSize*2)/2+1, renderEndY+fontPixelSize, "64" );
 	}
 
-	fontPixelSize = 10;
+	fontPixelSize = QtBaseManager::ScaledPixelSize(10);
 	font.setPixelSize(fontPixelSize);
 	painter.setFont( font );
 	QFontMetrics fontMetrics(font);

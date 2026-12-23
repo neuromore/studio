@@ -82,7 +82,12 @@ class OpenCVVideoPlayer : public QAbstractVideoSurface
 
       inline void Pause()           { mIsPaused = true;  mPlayer.pause(); }
       inline void Continue()        { mIsPaused = false; mPlayer.play(); }
+
+      // Careful: IsPlaying() means loaded and not stopped, which Play() sets and only
+      // Stop() clears, so it stays true across a Pause(). A caller that means "actually
+      // running right now" has to check IsPaused() too.
       inline bool IsPlaying() const { return mIsPlaying; }
+      inline bool IsPaused() const  { return mIsPaused; }
       inline void SetVolume(int v)  { mPlayer.setVolume(Core::Clamp(v, 0, 100)); }
       inline void SetVolumeNormalized(double normalizedVolume)
       {

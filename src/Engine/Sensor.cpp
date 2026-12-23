@@ -113,21 +113,20 @@ void Sensor::Update(const Time& elapsed, const Time& delta)
 	// feed forward all queued samples
 	//
 
+	// Copy queued samples under lock, then process outside lock
 	mQueuedSamplesLock.Lock();
+	Core::Array<double> samples = mQueuedSamples;
+	mQueuedSamples.Clear();
+	mQueuedSamplesLock.Unlock();
 
-	const uint32 numQueuedSamples = mQueuedSamples.Size();
+	const uint32 numQueuedSamples = samples.Size();
 
 	// always reset counter before adding the new samples
 	GetInput()->BeginAddSamples();
 
 	// add samples to raw sample channel
 	for (uint32 i = 0; i < numQueuedSamples; ++i)
-		GetInput()->AddSample(mQueuedSamples[i]);
-	
-	// clear the queued samples
-	mQueuedSamples.Clear();
-
-	mQueuedSamplesLock.Unlock();
+		GetInput()->AddSample(samples[i]);
 
 	mResampler.Update(elapsed, delta);
 
@@ -257,7 +256,11 @@ double Sensor::GetExpectedJitter() const
 {
 	// if no jitter is set (=0), we use the burst rate
 	if (mExpectedJitter == 0)
-		return FindMaxBurstSize() * mSampleRate;
+	{
+		if (mSampleRate <= 0.0)
+			return 0.0;
+		return FindMaxBurstSize() / mSampleRate;
+	}
 	else
 		return mExpectedJitter;
 }
@@ -304,7 +307,7 @@ double Sensor::CalculateAverageBurstSize() const
 	for (uint32 i=0; i < numBursts; i++)
 	{
 		const uint32 burstSize = mBursts[i];
-		
+
 		// skip zero bursts!
 		if (burstSize == 0)
 			continue;
@@ -312,6 +315,10 @@ double Sensor::CalculateAverageBurstSize() const
 		sum += burstSize;
 		num++;
 	}
+
+	// guard against division by zero
+	if (num == 0)
+		return 1.0;  // default burst size of 1
 
 	return (double)sum / (double)num;
 }
@@ -389,11 +396,14 @@ void Sensor::CorrectForDrift()
 	// early signals / forward drift
 	else if (driftInSeconds < -settings.mMaxForwardDrift)
 	{
-		// max number of samples drift correction should renove at once
+		// max number of samples drift correction should remove at once
 		const double driftToCorrect = -driftInSeconds - settings.mMaxForwardDrift;
 		uint32 maxNumSamplesToRemove = driftToCorrect * targetSampleRate;
 
 		// do NEVER EVER remove more samples than we added in this update (last burst size), otherwise the samples counter may run backward from the viewpoint of the classifier
+		// Guard against empty burst array (shouldn't happen, but be safe)
+		if (mBursts.IsEmpty())
+			return;
 		const uint32 numNewSamples = mBursts.GetLast();
 		maxNumSamplesToRemove = Min(maxNumSamplesToRemove, numNewSamples);
 
@@ -414,9 +424,10 @@ int32 Sensor::CalculateDrift() const
 	// FIXME the follow signed integers wastes half of the index range, samples higher the 2^63 cannot be handled by this code
 	const int64 numSamplesTheoretical = GetOutput()->GetElapsedTime().InSeconds() * mSampleRate;		// rounds down
 	const int64 numSamplesReal = GetOutput()->GetSampleCounter();
-	const int32 distance = numSamplesTheoretical - numSamplesReal;
-
-	return distance;
+	const int64 distance64 = numSamplesTheoretical - numSamplesReal;
+	if (distance64 > CORE_INT32_MAX) return CORE_INT32_MAX;
+	if (distance64 < (-CORE_INT32_MAX - 1)) return (int32)(-CORE_INT32_MAX - 1);
+	return (int32)distance64;
 }
 
 //
@@ -433,7 +444,8 @@ const char* Sensor::GetContactQualityDescription(EContactQuality quality)
 		case Sensor::CONTACTQUALITY_POOR:			return "Poor";
 		case Sensor::CONTACTQUALITY_FAIR:			return "Fair";
 		case Sensor::CONTACTQUALITY_GOOD:			return "Good";
-		default:									return "No Signal"; 
+		case Sensor::CONTACTQUALITY_EXCELLENT:		return "Excellent";
+		default:									return "No Signal";
 	}
 }
 
@@ -465,7 +477,14 @@ Color Sensor::GetContactQualityColor() const
 		
 		// Note: our CI color 'green' looks like yellow on most screens! -> using other green instead
 		//case Sensor::CONTACTQUALITY_GOOD:			{ return Color(210.0f / 255.0f, 255.0f / 255.0f, 36.0f / 255.0f); }	// green
-		case Sensor::CONTACTQUALITY_GOOD:			{ return Color(50.0f / 255.0f, 234.0f / 255.0f, 33.0f / 255.0f); }	// green
+
+		// Excellent deliberately shares the green of Good. Nothing acts on the difference -
+		// both pass the impedance test, and the Excellent/Good labels are never shown - so
+		// the two shades only ever asked a clinician to tell greens apart at a glance for
+		// no decision. The colour says "leave this electrode alone"; the kOhm value next to
+		// it carries the detail.
+		case Sensor::CONTACTQUALITY_GOOD:
+		case Sensor::CONTACTQUALITY_EXCELLENT:		{ return Color(50.0f / 255.0f, 234.0f / 255.0f, 33.0f / 255.0f); }	// green
 
 		default:
 		case Sensor::CONTACTQUALITY_NOT_AVAILABLE:	{ return Color(0.0f, 159.0f / 255.0f, 227.0f / 255.0f); }			// NM blue

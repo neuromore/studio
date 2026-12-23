@@ -157,7 +157,14 @@ void SmoothNode::Processor::Update()
 	if (channel == NULL)
 		return;
 
-	const double mFrameDeltaTime = 1.0 / channel->GetSampleRate();
+	const double sampleRate = channel->GetSampleRate();
+	if (sampleRate <= 0)
+	{
+		LogError("SmoothNode: Invalid sample rate");
+		return;
+	}
+
+	const double mFrameDeltaTime = 1.0 / sampleRate;
 	const double interpolationSpeed = mSettings.mInterpolationSpeed * mFrameDeltaTime;
 				
 	// get number of samples

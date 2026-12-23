@@ -17,8 +17,9 @@ using namespace Core;
 // constructor
 FileSystemItem::FileSystemItem() 
 {
-	mPage	= CORE_INVALIDINDEX32;
-	mColor	= Color( 1.0, 1.0, 1.0, 1.0 );
+	mPage		= CORE_INVALIDINDEX32;
+	mColor		= Color( 1.0, 1.0, 1.0, 1.0 );
+	mIsArchived	= false;
 }
 
 
@@ -71,10 +72,24 @@ bool FileSystemItem::Parse(const Json::Item& jsonItem)
 	if (parentIdItem.IsString() == true)
 		mParentId = parentIdItem.GetString();
 
+	// archived
+	//
+	// The backend only adds the flag to items that are actually archived, so a missing
+	// field means the item is live. Depending on the endpoint it either sits on the item
+	// itself or inside its attributes, so check both.
+	Json::Item archivedItem = jsonItem.Find("archived");
+	if (archivedItem.IsBool() == true)
+		mIsArchived = archivedItem.GetBool();
+
 	// attributes
 	Json::Item attributesItem = jsonItem.Find("attributes");
 	if (attributesItem.IsObject() == true)
 	{
+		// archived
+		Json::Item archivedAttributeItem = attributesItem.Find("archived");
+		if (archivedAttributeItem.IsBool() == true)
+			mIsArchived = archivedAttributeItem.GetBool();
+
 		// color
 		Json::Item colorItem = attributesItem.Find("color");
 		if (colorItem.IsObject() == true)
@@ -90,7 +105,13 @@ bool FileSystemItem::Parse(const Json::Item& jsonItem)
 	}
 
 	// creud
-	mCreud.ReadFromJson( jsonItem );
+	//
+	// Not all backend items are guaranteed to carry a 'creud' field
+	// (e.g. some store or wrapper objects). Only try to read permissions
+	// when such a field is actually present to avoid noisy warnings.
+	Json::Item creudItem = jsonItem.Find("creud");
+	if (creudItem.IsNull() == false)
+		mCreud.ReadFromJson( jsonItem );
 
 	return true;
 }

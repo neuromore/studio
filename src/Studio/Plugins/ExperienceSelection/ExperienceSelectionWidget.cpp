@@ -110,6 +110,32 @@ uint32 ExperienceSelectionWidget::GetNumItemsPerRow() const
 }
 
 
+bool ExperienceSelectionWidget::IsFolderVisible(const FileSystemItem& item) const
+{
+	if (item.IsFolder() == false)
+		return false;
+
+	// never expose archived folders to clinicians
+	if (item.IsArchived() == true)
+		return false;
+
+	// At the root level, hide non-production folders such as staging.
+	// We detect staging folders by name so we only expose production content
+	// in the experience selection widget.
+	if (HasParent() == false)
+	{
+		String nameLower = item.GetNameString();
+		nameLower.ToLower();
+
+		// Hide any folder whose name contains "staging"
+		if (nameLower.Contains("staging") == true)
+			return false;
+	}
+
+	return true;
+}
+
+
 void ExperienceSelectionWidget::resizeEvent(QResizeEvent* event)
 {
 	if (CalcNumFolders() > 0)
@@ -178,16 +204,26 @@ void ExperienceSelectionWidget::CreateWidgetsForFolders(bool downloadAssets)
 	const uint32 tileSize = GetTileSize();
 
 	// iterate through all items
+	uint32 visibleIdx = 0;
 	for (uint32 i=0; i<numItems; ++i)
 	{
 		const FileSystemItem& item = mItems[i];
 
-		const uint32 row	= i / numItemsPerRow;
-		const uint32 column	= i % numItemsPerRow;
+		// archived items are never shown to clinicians, and skipping them here keeps
+		// them from consuming a grid slot and leaving a hole in the layout
+		if (item.IsArchived() == true)
+			continue;
+
+		if (IsFolderVisible(item) == false && item.IsExperience() == false)
+			continue;
+
+		const uint32 row	= visibleIdx / numItemsPerRow;
+		const uint32 column	= visibleIdx % numItemsPerRow;
+		++visibleIdx;
 
 
 		// handle the case where there are files along with folders
-		if (item.IsFolder()) {
+		if (IsFolderVisible(item) == true) {
 
 			ExperiencePushButtonWidget* button = new ExperiencePushButtonWidget(NULL, item);
 
@@ -256,7 +292,7 @@ void ExperienceSelectionWidget::CreateWidgetsForFolders(bool downloadAssets)
 	}
 
 	// finally set the height of the main widget to accomodate the whole grid layout in the vertical direction
-	const uint32 numRows = numItems / numItemsPerRow + (numItems % numItemsPerRow != 0); // integer ceil
+	const uint32 numRows = visibleIdx / numItemsPerRow + (visibleIdx % numItemsPerRow != 0); // integer ceil
 	const uint32 channelSpacing = (numRows > 0 ? (numRows-1) * mChannelSpacing : 0);
 	const uint32 panelHeight = numRows*tileSize + 2*mLayoutMargin + channelSpacing;
 	mMainWidget->setFixedHeight(panelHeight);
@@ -312,8 +348,8 @@ void ExperienceSelectionWidget::CreateWidgetsForFiles(bool downloadAssets)
 	{
 		const FileSystemItem& item = mItems[i];
 
-		// only do for experiences
-		if (item.IsExperience() == false)
+		// only do for experiences, never expose archived ones to clinicians
+		if (item.IsExperience() == false || item.IsArchived() == true)
 			continue;
 
 		// add experience widget
@@ -441,7 +477,7 @@ uint32 ExperienceSelectionWidget::CalcNumFolders() const
 	const uint32 numItems = mItems.Size();
 	for (uint32 i=0; i<numItems; ++i)
 	{
-		if (mItems[i].GetTypeString().IsEqualNoCase("folder") == true)
+		if (IsFolderVisible(mItems[i]) == true)
 			result++;
 	}
 
@@ -473,13 +509,8 @@ bool ExperienceSelectionWidget::HasParent() const
 
 void ExperienceSelectionWidget::OnAssetDownloadFinished()
 {
-#ifdef NEUROMORE_BRANDING_ANT
-	if (GetUser()->FindRule("STUDIO_SETTING_EasyWorkflow") != NULL)
-		GetLayoutManager()->SwitchToLayoutByName("Experience Trainer");
-#else
 	if (GetUser()->FindRule("STUDIO_SETTING_EasyWorkflow") != NULL)
 		GetLayoutManager()->SwitchToLayoutByName("Experience Player");
-#endif
 }
 
 
@@ -548,7 +579,7 @@ ExperienceSelectionItemWidget::ExperienceSelectionItemWidget(ExperienceSelection
 
 	QFont font = mNameLabel->font();
 	font.setBold(mIsHovered);
-	font.setPixelSize(18);
+	font.setPixelSize(QtBaseManager::ScaledPixelSize(18));
 
 	mNameLabel->setFont(font);
 	if (!widgetSize.isEmpty()) {

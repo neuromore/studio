@@ -53,6 +53,7 @@ MitsarDriver::~MitsarDriver()
 		mThread->Stop();
 
 	delete mThread;
+	delete mThreadHandler;
 
 	// remove event handler
 	CORE_EVENTMANAGER.RemoveEventHandler(this);

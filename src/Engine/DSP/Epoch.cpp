@@ -118,8 +118,9 @@ double Epoch::GetSample(uint32 index) const
 	if (mPosition < maxEpochIndex && mPaddingEnabled == false)
 		return 0.0;
 
-	// invalid index: prevent underflow in next line
-	if (maxEpochIndex > mPosition + index)
+	// invalid index: prevent underflow by checking if subtraction is safe
+	// Check: (mPosition + index) >= maxEpochIndex to ensure no underflow
+	if (mPosition + index < maxEpochIndex)
 		return 0.0;
 
 	const uint64 sampleIndex = mPosition + index - maxEpochIndex;
@@ -177,7 +178,7 @@ double Epoch::Sum() const
 // multiply all elements
 double Epoch::Product() const
 {
-	double product = 0;
+	double product = 1.0;
 	for (uint32 i = GetNumPaddingSamples(); i<mLength; ++i)
 		product *= GetSample(i);
 
@@ -287,7 +288,7 @@ double Epoch::Variance() const
 		ssd += diff*diff;
 	}
 	
-	const double variance = ssd / numValidSamples;
+	const double variance = (numValidSamples > 1) ? ssd / (numValidSamples - 1) : 0.0;
 
 	return variance;
 }
@@ -355,8 +356,6 @@ double Epoch::Quantile(uint32 q, uint32 n, Array<double>& tempArray) const
 		return 0.0;
 
 	const uint32 numValidSamples = mLength - GetNumPaddingSamples();
-	if (numValidSamples == 0)
-		return 0;
 
 	// handle special cases
 	if (numValidSamples == 0)
@@ -366,19 +365,22 @@ double Epoch::Quantile(uint32 q, uint32 n, Array<double>& tempArray) const
 
 	// resize and copy values
 	tempArray.Resize(numValidSamples);
-	for (uint32 i = GetNumPaddingSamples(); i < mLength; ++i)
-		tempArray[i] = GetSample(i);
+	const uint32 padding = GetNumPaddingSamples();
+	for (uint32 i = padding; i < mLength; ++i)
+		tempArray[i - padding] = GetSample(i);
 
 	// sort values
 	tempArray.Sort();
 
-	// calculate index
+	// calculate fractional index for linear interpolation
 	const double normedIndex = (double)n / (double)q;
-	const uint32 index = (numValidSamples - 1) * normedIndex;
+	const double floatIndex = (numValidSamples - 1) * normedIndex;
+	const uint32 lowerIndex = (uint32)floatIndex;
+	const uint32 upperIndex = (lowerIndex + 1 < numValidSamples) ? lowerIndex + 1 : lowerIndex;
+	const double fraction = floatIndex - lowerIndex;
 
-	CORE_ASSERT( index <= numValidSamples-1 );
-	// return value
-	return tempArray[index];
+	// linear interpolation between adjacent values
+	return tempArray[lowerIndex] * (1.0 - fraction) + tempArray[upperIndex] * fraction;
 }
 
 

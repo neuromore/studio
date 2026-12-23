@@ -48,11 +48,18 @@ SerialPortManager::~SerialPortManager()
 // if true is returned, you are allowed to use the serial port
 bool SerialPortManager::AcquireSerialPort(const char* portName)
 {
-	// port is already in use -> return false immediately
-	if (IsLocked(portName) == true)
-		return false;
-	
 	mLock.Lock();
+
+	// check if port is already in use (must be done inside lock to avoid TOCTOU race)
+	const uint32 numPorts = mAcquiredSerialPorts.Size();
+	for (uint32 i = 0; i < numPorts; ++i)
+	{
+		if (mAcquiredSerialPorts[i].Compare(portName) == 0)
+		{
+			mLock.Unlock();
+			return false;
+		}
+	}
 
 	mAcquiredSerialPorts.Add(portName);
 

@@ -43,8 +43,8 @@ class ENGINE_API Session : public Core::EventSource
 		void Prepare();
 		void Start();
 		void Stop();
-		void Pause()													{ mIsPaused = true; }
-		void Continue()													{ mIsPaused = false; }
+		void Pause();
+		void Continue();
 		void Reset();
 		
 		void Update(const Core::Time& elapsed, const Core::Time& delta);

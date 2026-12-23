@@ -32,7 +32,11 @@ using namespace Core;
 // constructor
 SignalQualityWidget::SignalQualityWidget(QWidget* parent) : QWidget(parent)
 {
+#ifdef NEUROMORE_PLATFORM_WINDOWS
+	mPixmapHeight = 12;
+#else
 	mPixmapHeight = 18;
+#endif
 
 	setSizePolicy( QSizePolicy::Maximum, QSizePolicy::Maximum );
 
@@ -57,7 +61,7 @@ SignalQualityWidget::SignalQualityWidget(QWidget* parent) : QWidget(parent)
 	mTextLabel = new QLabel();
 	mTextLabel->setSizePolicy( QSizePolicy::Fixed, QSizePolicy::Fixed );
 	QFont timeFont = mTextLabel->font();
-	timeFont.setPixelSize(14);
+	timeFont.setPixelSize(QtBaseManager::ScaledPixelSize(14));
 	mTextLabel->setFont(timeFont);
 	mainLayout->addWidget( mTextLabel, 0, Qt::AlignLeft | Qt::AlignHCenter );
 
